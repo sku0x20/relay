@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache mise
 ENV MISE_TRUSTED_CONFIG_PATHS=/app
 ENV PATH=/root/.local/share/mise/shims:$PATH
