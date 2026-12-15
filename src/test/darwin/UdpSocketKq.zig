@@ -1,7 +1,9 @@
 const testing = @import("std").testing;
 const sys = @import("../../main/darwin/sys.zig");
+const utils = @import("../../main/darwin/utils.zig");
 
 const Callback = @import("../../main/Callback.zig");
+const Event = @import("../../main/Event.zig").Event;
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 
@@ -16,9 +18,9 @@ const Receiver = struct {
     buf: [16]u8 = undefined,
     len: usize = 0,
 
-    fn onEvent(callback: *Callback, event: Callback.Event) void {
+    fn onEvent(callback: *Callback, event: *const Event) void {
         const self: *Receiver = @fieldParentPtr("callback", callback);
-        if (!event.readable) return;
+        if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
         var datagram: UdpSocket.Datagram = .{ .data = &self.buf, .len = 0, .peer = undefined };
         self.socket.recv(&datagram) catch return;
@@ -54,10 +56,7 @@ test "datagram received through callback" {
     try testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &timeout));
 
     const callback: *Callback = @ptrCast(@alignCast(events[0].udata.?));
-    callback.onEvent(callback, .{
-        .readable = events[0].filter == sys.READ.FILTER,
-        .writable = events[0].filter == sys.WRITE.FILTER,
-    });
+    callback.onEvent(callback, utils.toEvent(&events[0]));
 
     try testing.expectEqualStrings("hi", receiver.buf[0..receiver.len]);
 }
