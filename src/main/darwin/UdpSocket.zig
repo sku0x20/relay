@@ -82,6 +82,7 @@ fn onEvent(callback: *EventCallback, event: *const Event) void {
     const self: *UdpSocket = @fieldParentPtr("callback", callback);
     if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
+    // Never null: events only arrive after `register`, which sets it.
     const udpCallback = self.udpCallback.?;
     udpCallback.onReadable(udpCallback, &self.udp);
 }
