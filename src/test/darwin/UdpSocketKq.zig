@@ -2,7 +2,7 @@ const testing = @import("std").testing;
 const sys = @import("../../main/darwin/sys.zig");
 const utils = @import("../../main/darwin/utils.zig");
 
-const EventCallback = @import("../../main/Event.zig").EventCallback;
+const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const DarwinUdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
 const UdpSocket = @import("../../main/udp/UdpSocket.zig");
