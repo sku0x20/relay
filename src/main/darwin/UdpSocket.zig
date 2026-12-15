@@ -1,6 +1,7 @@
 const sys = @import("sys.zig");
 const Callback = @import("../Callback.zig");
 const Event = @import("../Event.zig").Event;
+const Datagram = @import("../Datagram.zig");
 const SocketAddress = @import("../SocketAddress.zig");
 
 const UdpSocket = @This();
@@ -29,12 +30,6 @@ pub fn init(socketAddress: SocketAddress) !UdpSocket {
         .address = fromSockaddr(addr),
     };
 }
-
-pub const Datagram = struct {
-    data: []u8,
-    len: usize,
-    peer: SocketAddress,
-};
 
 // TODO: tell the caller when the socket is writable again, so it can retry.
 

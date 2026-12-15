@@ -3,6 +3,7 @@ const testing = std.testing;
 const sys = @import("../../main/darwin/sys.zig");
 
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
+const Datagram = @import("../../main/Datagram.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 
 const localhost: SocketAddress = .{
@@ -34,7 +35,7 @@ test "Again when nothing queued" {
     defer socket.deinit();
 
     var buf: [16]u8 = undefined;
-    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    var datagram: Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
     try testing.expectError(error.Again, socket.recv(&datagram));
 }
 
@@ -48,7 +49,7 @@ test "payload intact after send" {
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = receiver.address });
 
     var buf: [16]u8 = undefined;
-    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    var datagram: Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
     try recvWait(&receiver, &datagram);
 
     try testing.expectEqualStrings("hi", datagram.data[0..datagram.len]);
@@ -64,7 +65,7 @@ test "peer is sender address" {
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = receiver.address });
 
     var buf: [16]u8 = undefined;
-    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    var datagram: Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
     try recvWait(&receiver, &datagram);
 
     try testing.expectEqual(sender.address, datagram.peer);
@@ -77,7 +78,7 @@ test "len shrinks for shorter datagram" {
     defer receiver.deinit();
 
     var buf: [16]u8 = undefined;
-    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    var datagram: Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
 
     var long = "hello".*;
     try sender.send(&.{ .data = &long, .len = long.len, .peer = receiver.address });
@@ -90,7 +91,7 @@ test "len shrinks for shorter datagram" {
     try testing.expectEqual(short.len, datagram.len);
 }
 
-fn recvWait(socket: *const UdpSocket, datagram: *UdpSocket.Datagram) !void {
+fn recvWait(socket: *const UdpSocket, datagram: *Datagram) !void {
     for (0..100) |_| {
         if (socket.recv(datagram)) |_| return else |err| if (err != error.Again) return err;
         try testing.io.sleep(.fromMilliseconds(1), .awake);
