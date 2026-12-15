@@ -3,21 +3,21 @@ const utils = @import("utils.zig");
 const Event = @import("../Event.zig").Event;
 const EventCallback = @import("../Event.zig").EventCallback;
 const Datagram = @import("../udp/Datagram.zig");
-const Udp = @import("../udp/Udp.zig");
+const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
 const SocketAddress = @import("../SocketAddress.zig");
 
-const UdpSocket = @This();
+const DarwinUdpSocket = @This();
 
 socket: i32,
 address: SocketAddress,
-udp: Udp = .{ .vtable = &vtable },
+udpSocket: UdpSocket = .{ .vtable = &vtable },
 callback: EventCallback = .{ .onEvent = onEvent },
 udpCallback: ?*UdpCallback = null,
 
-const vtable: Udp.VTable = .{ .send = udpSend, .recv = udpRecv };
+const vtable: UdpSocket.VTable = .{ .send = udpSend, .recv = udpRecv };
 
-pub fn init(socketAddress: SocketAddress) !UdpSocket {
+pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
     try check(socket);
     errdefer _ = sys.close(socket);
@@ -38,13 +38,14 @@ pub fn init(socketAddress: SocketAddress) !UdpSocket {
     };
 }
 
-// TODO: tell the caller when the socket is writable again, so it can retry.
+// TODO: let `send` take an onWritable callback, called once when there is room again after `error.Again`.
+// Constant writers can get a persistent onWritable as well.
 
 /// Nonblocking: `error.Again` means the kernel had no room and the datagram was not sent.
 /// It is not queued or retried; the caller decides whether to drop or retry.
 /// UDP is lossy anyway, so dropping is usually fine, and a queue here would
 /// need memory limits and write-ready events for a case that rarely happens.
-pub fn send(self: *const UdpSocket, datagram: *const Datagram) !void {
+pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) !void {
     if (datagram.len > datagram.data.len) unreachable;
     const addr = toSockaddr(datagram.peer);
     try check(sys.sendto(self.socket, datagram.data.ptr, datagram.len, 0, &addr, @sizeOf(sys.SockaddrIn)));
@@ -55,7 +56,7 @@ pub fn send(self: *const UdpSocket, datagram: *const Datagram) !void {
 /// same Datagram can be reused. A datagram longer than `data` is silently truncated:
 /// the rest is discarded, and the next `recv` returns the next datagram. `len == data.len`
 /// does not tell truncation from an exact fit; that needs `recvmsg` and `MSG_TRUNC` in `msg_flags`.
-pub fn recv(self: *const UdpSocket, datagram: *Datagram) !void {
+pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
     var addr: sys.SockaddrIn = undefined;
     var len: u32 = @sizeOf(sys.SockaddrIn);
     const n = sys.recvfrom(self.socket, datagram.data.ptr, datagram.data.len, 0, &addr, &len);
@@ -65,7 +66,7 @@ pub fn recv(self: *const UdpSocket, datagram: *Datagram) !void {
 }
 
 /// The kernel keeps a pointer into `self`, and `self` one to `callback`: neither may move until closed.
-pub fn register(self: *UdpSocket, kq: i32, callback: *UdpCallback) !void {
+pub fn register(self: *DarwinUdpSocket, kq: i32, callback: *UdpCallback) !void {
     const changes = [_]sys.Kevent{.{
         .ident = @intCast(self.socket),
         .filter = sys.READ.FILTER,
@@ -79,36 +80,36 @@ pub fn register(self: *UdpSocket, kq: i32, callback: *UdpCallback) !void {
 }
 
 fn onEvent(callback: *EventCallback, event: *const Event) void {
-    const self: *UdpSocket = @fieldParentPtr("callback", callback);
+    const self: *DarwinUdpSocket = @fieldParentPtr("callback", callback);
     if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
     // Never null: events only arrive after `register`, which sets it.
     const udpCallback = self.udpCallback.?;
-    udpCallback.onReadable(udpCallback, &self.udp);
+    udpCallback.onReadable(udpCallback, &self.udpSocket);
 }
 
-fn udpSend(udp: *Udp, datagram: *const Datagram) Udp.Error!void {
-    const self: *UdpSocket = @fieldParentPtr("udp", udp);
+fn udpSend(udpSocket: *UdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
     self.send(datagram) catch |err| return toUdpError(err);
 }
 
-fn udpRecv(udp: *Udp, datagram: *Datagram) Udp.Error!void {
-    const self: *UdpSocket = @fieldParentPtr("udp", udp);
+fn udpRecv(udpSocket: *UdpSocket, datagram: *Datagram) UdpSocket.Error!void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
     self.recv(datagram) catch |err| return toUdpError(err);
 }
 
-fn toUdpError(err: anyerror) Udp.Error {
+fn toUdpError(err: anyerror) UdpSocket.Error {
     return switch (err) {
         error.Again => error.Again,
         else => error.Unexpected,
     };
 }
 
-pub fn close(self: *const UdpSocket) !void {
+pub fn close(self: *const DarwinUdpSocket) !void {
     try check(sys.close(self.socket));
 }
 
-pub fn deinit(self: *const UdpSocket) void {
+pub fn deinit(self: *const DarwinUdpSocket) void {
     self.close() catch {};
 }
 

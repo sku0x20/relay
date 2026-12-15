@@ -3,9 +3,9 @@ const sys = @import("../../main/darwin/sys.zig");
 const utils = @import("../../main/darwin/utils.zig");
 
 const EventCallback = @import("../../main/Event.zig").EventCallback;
-const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
+const DarwinUdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
-const Udp = @import("../../main/udp/Udp.zig");
+const UdpSocket = @import("../../main/udp/UdpSocket.zig");
 const UdpCallback = @import("../../main/udp/UdpCallback.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 
@@ -19,11 +19,11 @@ const Receiver = struct {
     buf: [16]u8 = undefined,
     len: usize = 0,
 
-    fn onReadable(callback: *UdpCallback, udp: *Udp) void {
+    fn onReadable(callback: *UdpCallback, socket: *UdpSocket) void {
         const self: *Receiver = @fieldParentPtr("callback", callback);
 
         var datagram: Datagram = .{ .data = &self.buf, .len = 0, .peer = undefined };
-        udp.recv(&datagram) catch return;
+        socket.recv(&datagram) catch return;
         self.len = datagram.len;
     }
 };
@@ -33,9 +33,9 @@ test "datagram received in onReadable" {
     try testing.expect(kq != -1);
     defer _ = sys.close(kq);
 
-    const sender = try UdpSocket.init(localhost);
+    const sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
-    var socket = try UdpSocket.init(localhost);
+    var socket = try DarwinUdpSocket.init(localhost);
     defer socket.deinit();
 
     var receiver: Receiver = .{};
