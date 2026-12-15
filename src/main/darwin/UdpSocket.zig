@@ -1,10 +1,13 @@
 const sys = @import("sys.zig");
+const Callback = @import("../Callback.zig");
+const Event = @import("../Event.zig").Event;
 const SocketAddress = @import("../SocketAddress.zig");
 
 const UdpSocket = @This();
 
 socket: i32,
 address: SocketAddress,
+callback: Callback = .{ .onEvent = onEvent },
 
 pub fn init(socketAddress: SocketAddress) !UdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -57,6 +60,25 @@ pub fn recv(self: *const UdpSocket, datagram: *Datagram) !void {
     try check(n);
     datagram.len = @intCast(n);
     datagram.peer = fromSockaddr(addr);
+}
+
+/// The kernel keeps a pointer into `self`, so it must not move until closed.
+pub fn register(self: *UdpSocket, kq: i32) !void {
+    const changes = [_]sys.Kevent{.{
+        .ident = @intCast(self.socket),
+        .filter = sys.READ.FILTER,
+        .flags = sys.EV.ADD,
+        .fflags = 0,
+        .data = 0,
+        .udata = &self.callback,
+    }};
+    try check(sys.kevent(kq, &changes, changes.len, null, 0, null));
+}
+
+// TODO: decide how the owner gets data: told to call `recv`, or handed the datagram.
+fn onEvent(callback: *Callback, event: *const Event) void {
+    _ = callback;
+    _ = event;
 }
 
 pub fn close(self: *const UdpSocket) !void {
