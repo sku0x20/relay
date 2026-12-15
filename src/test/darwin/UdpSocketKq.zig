@@ -9,14 +9,14 @@ const localhost: SocketAddress = .{
     .port = 0,
 };
 
-test "readable after datagram arrives" {
+test "datagram received through udata" {
     const kq = sys.kqueue();
     try testing.expect(kq != -1);
     defer _ = sys.close(kq);
 
     const sender = try UdpSocket.init(localhost);
     defer sender.deinit();
-    const receiver = try UdpSocket.init(localhost);
+    var receiver = try UdpSocket.init(localhost);
     defer receiver.deinit();
 
     const changes = [_]sys.Kevent{.{
@@ -25,7 +25,7 @@ test "readable after datagram arrives" {
         .flags = sys.EV.ADD,
         .fflags = 0,
         .data = 0,
-        .udata = null,
+        .udata = &receiver,
     }};
     try testing.expectEqual(0, sys.kevent(kq, &changes, changes.len, null, 0, null));
 
@@ -35,5 +35,11 @@ test "readable after datagram arrives" {
     var events: [1]sys.Kevent = undefined;
     const timeout: sys.Timespec = .{ .sec = 1, .nsec = 0 };
     try testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &timeout));
-    try testing.expectEqual(changes[0].ident, events[0].ident);
+
+    const socket: *UdpSocket = @ptrCast(@alignCast(events[0].udata.?));
+    var buf: [16]u8 = undefined;
+    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    try socket.recv(&datagram);
+
+    try testing.expectEqualStrings("hi", datagram.data[0..datagram.len]);
 }
