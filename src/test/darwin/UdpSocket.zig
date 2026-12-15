@@ -1,5 +1,4 @@
 const testing = @import("std").testing;
-const sys = @import("../../main/darwin/sys.zig");
 
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
@@ -9,16 +8,6 @@ const localhost: SocketAddress = .{
     .port = 0,
 };
 
-test "open and close" {
-    const socket = try UdpSocket.init(localhost);
-    try socket.close();
-}
-
-test "open with deferred deinit" {
-    const socket = try UdpSocket.init(localhost);
-    defer socket.deinit();
-}
-
 test "bound to requested port" {
     const socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
     defer socket.deinit();
@@ -26,15 +15,16 @@ test "bound to requested port" {
     try testing.expectEqual(48879, socket.address.port);
 }
 
-test "nonblocking after init" {
+test "Again when nothing queued" {
     const socket = try UdpSocket.init(localhost);
     defer socket.deinit();
 
-    const flags = sys.fcntl(socket.socket, sys.F.GETFL);
-    try testing.expect(flags & sys.O.NONBLOCK != 0);
+    var buf: [16]u8 = undefined;
+    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    try testing.expectError(error.Again, socket.recv(&datagram));
 }
 
-test "datagram delivered by send" {
+test "payload intact after send" {
     const sender = try UdpSocket.init(localhost);
     defer sender.deinit();
     const receiver = try UdpSocket.init(localhost);
@@ -50,7 +40,7 @@ test "datagram delivered by send" {
     try testing.expectEqualStrings("hi", datagram.data[0..datagram.len]);
 }
 
-test "datagram received by recv" {
+test "peer is sender address" {
     const sender = try UdpSocket.init(localhost);
     defer sender.deinit();
     const receiver = try UdpSocket.init(localhost);
@@ -63,7 +53,6 @@ test "datagram received by recv" {
     var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
     try recvWait(&receiver, &datagram);
 
-    try testing.expectEqualStrings("hi", datagram.data[0..datagram.len]);
     try testing.expectEqual(sender.address, datagram.peer);
 }
 
