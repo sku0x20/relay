@@ -56,6 +56,26 @@ test "peer is sender address" {
     try testing.expectEqual(sender.address, datagram.peer);
 }
 
+test "len shrinks for shorter datagram" {
+    const sender = try UdpSocket.init(localhost);
+    defer sender.deinit();
+    const receiver = try UdpSocket.init(localhost);
+    defer receiver.deinit();
+
+    var buf: [16]u8 = undefined;
+    var datagram: UdpSocket.Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+
+    var long = "hello".*;
+    try sender.send(&.{ .data = &long, .len = long.len, .peer = receiver.address });
+    try recvWait(&receiver, &datagram);
+
+    var short = "hi".*;
+    try sender.send(&.{ .data = &short, .len = short.len, .peer = receiver.address });
+    try recvWait(&receiver, &datagram);
+
+    try testing.expectEqual(short.len, datagram.len);
+}
+
 fn recvWait(socket: *const UdpSocket, datagram: *UdpSocket.Datagram) !void {
     for (0..100) |_| {
         if (socket.recv(datagram)) |_| return else |err| if (err != error.Again) return err;
