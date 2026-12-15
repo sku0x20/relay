@@ -18,7 +18,9 @@
 
 - Zig APIs from memory are usually from older versions and won't compile. Check the installed stdlib (`$(mise where zig)/lib/std`) before using one.
 
-- `src/main` does not import std: use `sys.zig` bindings and builtins (`@byteSwap`, `@bitCast`), and hand-write small helpers. Tests may use std.
+- `src/main` does not import std: use `sys.zig` bindings and builtins (`@byteSwap`, `@bitCast`), and hand-write small helpers.
+- Tests may use only these from std: `std.testing`, `std.mem.nativeToBig`, and `std.process` in e2e to run the relay binary. Ask before adding to this list.
+- Never use std's socket or networking APIs, not even as the other end in a test: relay builds sockets from scratch. Use `UdpSocket`, or `sys.zig` in `sys_*` tests.
 - No comments, doc comments included, unless they explain something non-obvious.
 - No general-purpose Kqueue wrapper: one was tried and removed (70a35d8). Build on `sys.zig` directly.
 
