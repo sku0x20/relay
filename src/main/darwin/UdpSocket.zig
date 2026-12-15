@@ -3,6 +3,7 @@ const utils = @import("utils.zig");
 const Event = @import("../Event.zig").Event;
 const EventCallback = @import("../Event.zig").EventCallback;
 const Datagram = @import("../udp/Datagram.zig");
+const Udp = @import("../udp/Udp.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
 const SocketAddress = @import("../SocketAddress.zig");
 
@@ -10,8 +11,11 @@ const UdpSocket = @This();
 
 socket: i32,
 address: SocketAddress,
+udp: Udp = .{ .vtable = &vtable },
 callback: EventCallback = .{ .onEvent = onEvent },
 udpCallback: ?*UdpCallback = null,
+
+const vtable: Udp.VTable = .{ .send = udpSend, .recv = udpRecv };
 
 pub fn init(socketAddress: SocketAddress) !UdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -79,7 +83,24 @@ fn onEvent(callback: *EventCallback, event: *const Event) void {
     if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
     const udpCallback = self.udpCallback.?;
-    udpCallback.onReadable(udpCallback, self);
+    udpCallback.onReadable(udpCallback, &self.udp);
+}
+
+fn udpSend(udp: *Udp, datagram: *const Datagram) Udp.Error!void {
+    const self: *UdpSocket = @fieldParentPtr("udp", udp);
+    self.send(datagram) catch |err| return toUdpError(err);
+}
+
+fn udpRecv(udp: *Udp, datagram: *Datagram) Udp.Error!void {
+    const self: *UdpSocket = @fieldParentPtr("udp", udp);
+    self.recv(datagram) catch |err| return toUdpError(err);
+}
+
+fn toUdpError(err: anyerror) Udp.Error {
+    return switch (err) {
+        error.Again => error.Again,
+        else => error.Unexpected,
+    };
 }
 
 pub fn close(self: *const UdpSocket) !void {

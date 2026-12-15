@@ -1,5 +1,5 @@
-const UdpSocket = @import("UdpSocket.zig").UdpSocket;
+const Udp = @import("Udp.zig");
 
 const UdpCallback = @This();
 
-onReadable: *const fn (self: *UdpCallback, socket: *UdpSocket) void,
+onReadable: *const fn (self: *UdpCallback, udp: *Udp) void,

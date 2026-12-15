@@ -5,6 +5,7 @@ const utils = @import("../../main/darwin/utils.zig");
 const EventCallback = @import("../../main/Event.zig").EventCallback;
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
+const Udp = @import("../../main/udp/Udp.zig");
 const UdpCallback = @import("../../main/udp/UdpCallback.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 
@@ -18,11 +19,11 @@ const Receiver = struct {
     buf: [16]u8 = undefined,
     len: usize = 0,
 
-    fn onReadable(callback: *UdpCallback, socket: *UdpSocket) void {
+    fn onReadable(callback: *UdpCallback, udp: *Udp) void {
         const self: *Receiver = @fieldParentPtr("callback", callback);
 
         var datagram: Datagram = .{ .data = &self.buf, .len = 0, .peer = undefined };
-        socket.recv(&datagram) catch return;
+        udp.recv(&datagram) catch return;
         self.len = datagram.len;
     }
 };
