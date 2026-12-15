@@ -6,4 +6,5 @@ comptime {
     _ = @import("sys_tcp.zig");
     _ = @import("sys_udp.zig");
     _ = @import("UdpSocket.zig");
+    _ = @import("UdpSocketKq.zig");
 }
