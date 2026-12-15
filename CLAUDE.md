@@ -12,7 +12,7 @@
 
 - Crisp, short names.
 - Struct fields are camelCase (`userData`), not Zig's snake_case.
-- Test names describe behaviour, subject implicit, as terse fragments: `socket readable after peer write`, `eof after peer close`. No leading verb, no articles.
+- Test names are the outcome, then the condition if there is one: `readable after peer write`, `Again when nothing queued`. Six words at most, no articles, no `should`. Leave out the subject when the file already names it.
 
 ## Code
 
@@ -24,6 +24,9 @@
 
 ## Tests
 
+- One behaviour per test, so it fails for one reason. Several asserts are fine when they describe the same outcome.
+- Test what a caller can observe, not how it is done: `recv` returning `error.Again`, not the `O_NONBLOCK` flag.
+- No two tests cover the same behaviour. Before adding one, check for an existing test to extend or replace.
 - `src/test/darwin/sys_*.zig` call `sys.zig` directly and record kernel behaviour. Keep them raw: don't port, move or delete them. Abstractions get their own test files.
 
 ## sys.zig
