@@ -3,7 +3,7 @@ const testing = std.testing;
 const sys = @import("../../main/darwin/sys.zig");
 
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
-const Datagram = @import("../../main/Datagram.zig");
+const Datagram = @import("../../main/udp/Datagram.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 
 const localhost: SocketAddress = .{

@@ -1,7 +1,7 @@
 const sys = @import("sys.zig");
 const Event = @import("../Event.zig").Event;
 const EventCallback = @import("../Event.zig").EventCallback;
-const Datagram = @import("../Datagram.zig");
+const Datagram = @import("../udp/Datagram.zig");
 const SocketAddress = @import("../SocketAddress.zig");
 
 const UdpSocket = @This();
