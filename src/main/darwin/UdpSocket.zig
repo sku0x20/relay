@@ -1,5 +1,6 @@
 const sys = @import("sys.zig");
 const Event = @import("../Event.zig").Event;
+const EventCallback = @import("../Event.zig").EventCallback;
 const Datagram = @import("../Datagram.zig");
 const SocketAddress = @import("../SocketAddress.zig");
 
@@ -7,7 +8,7 @@ const UdpSocket = @This();
 
 socket: i32,
 address: SocketAddress,
-callback: Event.Callback = .{ .onEvent = onEvent },
+callback: EventCallback = .{ .onEvent = onEvent },
 
 pub fn init(socketAddress: SocketAddress) !UdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -70,7 +71,7 @@ pub fn register(self: *UdpSocket, kq: i32) !void {
 }
 
 // TODO: decide how the owner gets data: told to call `recv`, or handed the datagram.
-fn onEvent(callback: *Event.Callback, event: *const Event) void {
+fn onEvent(callback: *EventCallback, event: *const Event) void {
     _ = callback;
     _ = event;
 }
