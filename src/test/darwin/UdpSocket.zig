@@ -1,4 +1,6 @@
-const testing = @import("std").testing;
+const std = @import("std");
+const testing = std.testing;
+const sys = @import("../../main/darwin/sys.zig");
 
 const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
@@ -13,6 +15,18 @@ test "bound to requested port" {
     defer socket.deinit();
 
     try testing.expectEqual(48879, socket.address.port);
+}
+
+// Asks the kernel: `address` goes through our own swap both ways, hiding a missing one.
+test "port in network byte order" {
+    const socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
+    defer socket.deinit();
+
+    var bound: sys.SockaddrIn = undefined;
+    var len: u32 = @sizeOf(sys.SockaddrIn);
+    try testing.expectEqual(0, sys.getsockname(socket.socket, &bound, &len));
+
+    try testing.expectEqual(std.mem.nativeToBig(u16, 48879), bound.port);
 }
 
 test "Again when nothing queued" {
