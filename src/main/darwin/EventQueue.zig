@@ -10,8 +10,8 @@ eventQueue: EventQueue = .{ .vtable = &vtable },
 
 const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake };
 
-// The loop calls this for a wake event. There is nothing to do: the wake only had to end the wait.
-// Not a field of the queue, because the kernel stores its address, and a field's address changes if the queue is moved.
+// The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
+// All queues share this one, because it uses no data from the queue.
 var wakeCallback: EventCallback = .{ .onEvent = ignore };
 
 pub fn init() !DarwinEventQueue {

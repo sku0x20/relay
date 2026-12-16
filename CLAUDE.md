@@ -22,7 +22,7 @@
 - Tests may use only these from std: `std.testing`, `std.mem.nativeToBig`, and `std.process` in e2e to run the relay binary. Ask before adding to this list.
 - Never use std's socket or networking APIs, not even as the other end in a test: relay builds sockets from scratch. Use `UdpSocket`, or `sys.zig` in `sys_*` tests.
 - No comments, doc comments included, unless they explain something non-obvious.
-- Write comments in plain words and full sentences, for a reader who has not seen the discussion behind the code. Say what it is for, then why it is done this way: "Not a field of the queue, because the kernel stores its address", not "Not a field: the kernel keeps this pointer".
+- Write comments in plain words and full sentences, for a reader who has not seen the discussion behind the code. Say what it is for, then why it is done this way: "All queues share this one, because it uses no data from the queue", not "Shared, stateless".
 - No general-purpose Kqueue wrapper: one was tried and removed (70a35d8). Build on `sys.zig` directly.
 - relay is a library first, with the CLI built on top. Library code never switches on the OS: platform differences go behind a vtable interface (`UdpSocket`, `EventQueue`).
 - The one exception is `platform.zig`, only for types whose memory layout the kernel dictates (`Event`).
