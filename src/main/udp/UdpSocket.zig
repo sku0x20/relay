@@ -9,6 +9,7 @@ pub const Error = error{ Again, Unexpected };
 pub const VTable = struct {
     send: *const fn (self: *UdpSocket, datagram: *const Datagram) Error!void,
     recv: *const fn (self: *UdpSocket, datagram: *Datagram) Error!void,
+    close: *const fn (self: *UdpSocket) Error!void,
 };
 
 pub fn send(self: *UdpSocket, datagram: *const Datagram) Error!void {
@@ -17,4 +18,12 @@ pub fn send(self: *UdpSocket, datagram: *const Datagram) Error!void {
 
 pub fn recv(self: *UdpSocket, datagram: *Datagram) Error!void {
     return self.vtable.recv(self, datagram);
+}
+
+pub fn close(self: *UdpSocket) Error!void {
+    return self.vtable.close(self);
+}
+
+pub fn deinit(self: *UdpSocket) void {
+    self.close() catch {};
 }

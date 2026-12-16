@@ -15,7 +15,7 @@ udpSocket: UdpSocket = .{ .vtable = &vtable },
 callback: EventCallback = .{ .onEvent = onEvent },
 udpCallback: ?*UdpCallback = null,
 
-const vtable: UdpSocket.VTable = .{ .send = udpSend, .recv = udpRecv };
+const vtable: UdpSocket.VTable = .{ .send = udpSend, .recv = udpRecv, .close = udpClose };
 
 pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -96,6 +96,11 @@ fn udpSend(udpSocket: *UdpSocket, datagram: *const Datagram) UdpSocket.Error!voi
 fn udpRecv(udpSocket: *UdpSocket, datagram: *Datagram) UdpSocket.Error!void {
     const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
     self.recv(datagram) catch |err| return toUdpError(err);
+}
+
+fn udpClose(udpSocket: *UdpSocket) UdpSocket.Error!void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
+    self.close() catch |err| return toUdpError(err);
 }
 
 fn toUdpError(err: anyerror) UdpSocket.Error {
