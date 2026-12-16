@@ -27,6 +27,7 @@
 - relay is a library first, with the CLI built on top. Library code never switches on the OS: platform differences go behind a vtable interface (`UdpSocket`, `EventQueue`).
 - The one exception is `platform.zig`, only for types whose memory layout the kernel dictates (`Event`).
 - Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
+- Interfaces have no logic: each function only forwards to its own vtable entry, even when it could be built from another one (`deinit` from `close`). The behaviour lives in the implementations.
 
 ## Tests
 
