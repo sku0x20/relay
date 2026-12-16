@@ -1,0 +1,48 @@
+const testing = @import("std").testing;
+const sys = @import("../../main/darwin/sys.zig");
+
+const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
+const Event = @import("../../main/event/Event.zig").Event;
+const EventCallback = @import("../../main/event/Event.zig").EventCallback;
+
+fn onEvent(_: *EventCallback, _: *const Event) void {}
+
+fn trigger(kq: i32, ident: usize, callback: *EventCallback) !void {
+    var change = [_]sys.Kevent{.{
+        .ident = ident,
+        .filter = sys.USER.FILTER,
+        .flags = sys.EV.ADD,
+        .fflags = 0,
+        .data = 0,
+        .udata = callback,
+    }};
+    try testing.expectEqual(0, sys.kevent(kq, &change, change.len, null, 0, null));
+    change[0].fflags = sys.USER.TRIGGER;
+    try testing.expectEqual(0, sys.kevent(kq, &change, change.len, null, 0, null));
+}
+
+test "no events when nothing ready" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+
+    var events: [1]Event = undefined;
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0));
+}
+
+test "one event per ready callback" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+
+    var first: EventCallback = .{ .onEvent = onEvent };
+    var second: EventCallback = .{ .onEvent = onEvent };
+    try trigger(queue.kq, 1, &first);
+    try trigger(queue.kq, 2, &second);
+
+    var events: [3]Event = undefined;
+    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null));
+
+    // kqueue does not promise an order.
+    const a = events[0].callback();
+    const b = events[1].callback();
+    try testing.expect((a == &first and b == &second) or (a == &second and b == &first));
+}
