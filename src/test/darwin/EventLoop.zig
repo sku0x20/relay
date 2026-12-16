@@ -7,7 +7,7 @@ const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
 
 const FakeQueue = struct {
-    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake } },
+    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake, .unregister = unregister } },
     ready: []const *EventCallback,
     woken: bool = false,
 
@@ -30,6 +30,8 @@ const FakeQueue = struct {
         const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
         self.woken = true;
     }
+
+    fn unregister(_: *EventQueue, _: *EventCallback) void {}
 };
 
 const Counter = struct {

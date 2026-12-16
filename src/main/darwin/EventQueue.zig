@@ -8,7 +8,7 @@ const DarwinEventQueue = @This();
 kq: i32,
 eventQueue: EventQueue = .{ .vtable = &vtable },
 
-const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake };
+const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake, .unregister = queueUnregister };
 
 // The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
 // All queues share this one, because it uses no data from the queue.
@@ -63,6 +63,10 @@ fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32) EventQue
 
 fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
     return from(eventQueue).wake();
+}
+
+fn queueUnregister(_: *EventQueue, _: *EventCallback) void {
+    @panic("TODO: unregister");
 }
 
 fn ignore(_: *EventCallback, _: *const Event) void {}
