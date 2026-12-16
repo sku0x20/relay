@@ -10,7 +10,8 @@ eventQueue: EventQueue = .{ .vtable = &vtable },
 
 const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake };
 
-// Shared by all queues and not a field, so a queue can still be moved: the kernel keeps this pointer.
+// The loop calls this for a wake event. There is nothing to do: the wake only had to end the wait.
+// Not a field of the queue, because the kernel stores its address, and a field's address changes if the queue is moved.
 var wakeCallback: EventCallback = .{ .onEvent = ignore };
 
 pub fn init() !DarwinEventQueue {
