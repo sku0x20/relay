@@ -63,7 +63,7 @@ pub fn unregister(self: *DarwinEventQueue, callback: *const EventCallback) void 
     removeCallback.onRemove(removeCallback, callback);
 }
 
-pub fn close(self: *const DarwinEventQueue) !void {
+pub fn close(self: *DarwinEventQueue) !void {
     if (sys.close(self.kq) == -1) return error.Unexpected;
 }
 
