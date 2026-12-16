@@ -17,6 +17,7 @@ pub const VTable = struct {
 };
 
 /// The queue keeps pointers to the socket and `callback`, so neither may move until the socket is closed.
+/// The socket keeps a pointer to the queue, so close the socket before the queue.
 pub fn register(self: *UdpSocket, queue: *EventQueue, callback: *UdpCallback) Error!void {
     return self.vtable.register(self, queue, callback);
 }

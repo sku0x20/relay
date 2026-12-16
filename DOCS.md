@@ -22,4 +22,4 @@ user.socket.close() catch {};
 
 Locks inside callbacks are fine otherwise, for example to push a datagram to a queue that a worker thread reads.
 
-Not built yet: until it is, call `close` only on the loop's thread, and free the socket only after the loop has finished its current callbacks.
+Not built yet: closing from another thread. Until it is, call `close` only on the loop's thread.

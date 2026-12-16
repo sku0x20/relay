@@ -16,6 +16,7 @@ address: SocketAddress,
 udpSocket: UdpSocket = .{ .vtable = &vtable },
 callback: EventCallback = .{ .onEvent = onEvent },
 udpCallback: ?*UdpCallback = null,
+queue: ?*EventQueue = null,
 
 const vtable: UdpSocket.VTable = .{
     .register = udpRegister,
@@ -85,6 +86,7 @@ pub fn register(self: *DarwinUdpSocket, queue: *EventQueue, callback: *UdpCallba
     }};
     try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
     self.udpCallback = callback;
+    self.queue = queue;
 }
 
 fn onEvent(callback: *EventCallback, event: *const Event) void {
@@ -128,11 +130,14 @@ fn toUdpError(err: anyerror) UdpSocket.Error {
     };
 }
 
-pub fn close(self: *const DarwinUdpSocket) !void {
-    try check(sys.close(self.socket));
+pub fn close(self: *DarwinUdpSocket) !void {
+    // The FD is closed first, so that no new event can arrive after the old ones are removed.
+    const result = check(sys.close(self.socket));
+    if (self.queue) |queue| queue.unregister(&self.callback);
+    return result;
 }
 
-pub fn deinit(self: *const DarwinUdpSocket) void {
+pub fn deinit(self: *DarwinUdpSocket) void {
     self.close() catch {};
 }
 

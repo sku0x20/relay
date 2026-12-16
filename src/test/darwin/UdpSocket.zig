@@ -12,7 +12,7 @@ const localhost: SocketAddress = .{
 };
 
 test "bound to requested port" {
-    const socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
+    var socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
     defer socket.deinit();
 
     try testing.expectEqual(48879, socket.address.port);
@@ -20,7 +20,7 @@ test "bound to requested port" {
 
 // Asks the kernel: `address` goes through our own swap both ways, hiding a missing one.
 test "port in network byte order" {
-    const socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
+    var socket = try UdpSocket.init(.{ .addr = localhost.addr, .port = 48879 });
     defer socket.deinit();
 
     var bound: sys.SockaddrIn = undefined;
@@ -31,7 +31,7 @@ test "port in network byte order" {
 }
 
 test "Again when nothing queued" {
-    const socket = try UdpSocket.init(localhost);
+    var socket = try UdpSocket.init(localhost);
     defer socket.deinit();
 
     var buf: [16]u8 = undefined;
@@ -58,9 +58,9 @@ test "recv fails after deinit" {
 }
 
 test "payload intact after send" {
-    const sender = try UdpSocket.init(localhost);
+    var sender = try UdpSocket.init(localhost);
     defer sender.deinit();
-    const receiver = try UdpSocket.init(localhost);
+    var receiver = try UdpSocket.init(localhost);
     defer receiver.deinit();
 
     var payload = "hi".*;
@@ -74,9 +74,9 @@ test "payload intact after send" {
 }
 
 test "peer is sender address" {
-    const sender = try UdpSocket.init(localhost);
+    var sender = try UdpSocket.init(localhost);
     defer sender.deinit();
-    const receiver = try UdpSocket.init(localhost);
+    var receiver = try UdpSocket.init(localhost);
     defer receiver.deinit();
 
     var payload = "hi".*;
@@ -90,9 +90,9 @@ test "peer is sender address" {
 }
 
 test "len shrinks for shorter datagram" {
-    const sender = try UdpSocket.init(localhost);
+    var sender = try UdpSocket.init(localhost);
     defer sender.deinit();
-    const receiver = try UdpSocket.init(localhost);
+    var receiver = try UdpSocket.init(localhost);
     defer receiver.deinit();
 
     var buf: [16]u8 = undefined;
