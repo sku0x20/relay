@@ -23,6 +23,9 @@
 - Never use std's socket or networking APIs, not even as the other end in a test: relay builds sockets from scratch. Use `UdpSocket`, or `sys.zig` in `sys_*` tests.
 - No comments, doc comments included, unless they explain something non-obvious.
 - No general-purpose Kqueue wrapper: one was tried and removed (70a35d8). Build on `sys.zig` directly.
+- relay is a library first, with the CLI built on top. Library code never switches on the OS: platform differences go behind a vtable interface (`UdpSocket`, `EventQueue`).
+- The one exception is `platform.zig`, only for types whose memory layout the kernel dictates (`Event`).
+- Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
 
 ## Tests
 
