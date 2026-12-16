@@ -4,7 +4,21 @@
 
 From another thread, `close` waits until the loop has finished its current callbacks. So do not call it while holding a lock that a callback also takes: the callback waits for the lock, `close` waits for the callback, and both are stuck forever.
 
-Take the socket out of the shared data under the lock, unlock, then close it.
+Take the socket out of the shared data under the lock, unlock, then close it:
+
+```zig
+// Wrong: a callback waiting for the mutex can never finish, so close never returns.
+mutex.lock();
+const user = users.remove(id);
+user.socket.close() catch {};
+mutex.unlock();
+
+// Right: the mutex is free again before close waits.
+mutex.lock();
+const user = users.remove(id);
+mutex.unlock();
+user.socket.close() catch {};
+```
 
 Locks inside callbacks are fine otherwise, for example to push a datagram to a queue that a worker thread reads.
 
