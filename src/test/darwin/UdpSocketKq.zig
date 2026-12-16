@@ -2,7 +2,6 @@ const testing = @import("std").testing;
 const sys = @import("../../main/darwin/sys.zig");
 const utils = @import("../../main/darwin/utils.zig");
 
-const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const DarwinUdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
 const UdpSocket = @import("../../main/udp/UdpSocket.zig");
@@ -48,8 +47,9 @@ test "datagram received in onReadable" {
     const timeout: sys.Timespec = .{ .sec = 1, .nsec = 0 };
     try testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &timeout));
 
-    const callback: *EventCallback = @ptrCast(@alignCast(events[0].udata.?));
-    callback.onEvent(callback, utils.toEvent(&events[0]));
+    const event = utils.toEvent(&events[0]);
+    const callback = event.callback();
+    callback.onEvent(callback, event);
 
     try testing.expectEqualStrings("hi", receiver.buf[0..receiver.len]);
 }

@@ -1,5 +1,13 @@
-// Each platform casts this to its own event type.
-pub const Event = opaque {};
+const native = @import("../platform.zig").event;
+
+// Same size and alignment as the platform's event, so the kernel can fill a `[]Event` directly.
+pub const Event = struct {
+    data: [@sizeOf(native.Event)]u8 align(@alignOf(native.Event)),
+
+    pub inline fn callback(self: *const Event) *EventCallback {
+        return native.callback(self);
+    }
+};
 
 pub const EventCallback = struct {
     onEvent: *const fn (self: *EventCallback, event: *const Event) void,

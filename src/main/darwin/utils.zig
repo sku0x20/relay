@@ -6,5 +6,5 @@ pub inline fn toEvent(kevent: *const sys.Kevent) *const Event {
 }
 
 pub inline fn toKevent(event: *const Event) *const sys.Kevent {
-    return @ptrCast(@alignCast(event));
+    return @ptrCast(event);
 }
