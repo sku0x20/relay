@@ -38,7 +38,7 @@ test "datagram received in onReadable" {
     defer socket.deinit();
 
     var receiver: Receiver = .{};
-    try socket.register(&queue, &receiver.callback);
+    try socket.udpSocket.register(&queue.eventQueue, &receiver.callback);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });

@@ -3,6 +3,7 @@ const utils = @import("utils.zig");
 const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
+const EventQueue = @import("../event/EventQueue.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
@@ -17,6 +18,7 @@ callback: EventCallback = .{ .onEvent = onEvent },
 udpCallback: ?*UdpCallback = null,
 
 const vtable: UdpSocket.VTable = .{
+    .register = udpRegister,
     .send = udpSend,
     .recv = udpRecv,
     .close = udpClose,
@@ -72,7 +74,9 @@ pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
 }
 
 /// The kernel keeps a pointer into `self`, and `self` one to `callback`: neither may move until closed.
-pub fn register(self: *DarwinUdpSocket, queue: *DarwinEventQueue, callback: *UdpCallback) !void {
+pub fn register(self: *DarwinUdpSocket, queue: *EventQueue, callback: *UdpCallback) !void {
+    // A macOS socket is only ever used with a macOS queue, so this is always a DarwinEventQueue.
+    const darwinQueue: *DarwinEventQueue = @fieldParentPtr("eventQueue", queue);
     const changes = [_]sys.Kevent{.{
         .ident = @intCast(self.socket),
         .filter = sys.READ.FILTER,
@@ -81,7 +85,7 @@ pub fn register(self: *DarwinUdpSocket, queue: *DarwinEventQueue, callback: *Udp
         .data = 0,
         .udata = &self.callback,
     }};
-    try check(sys.kevent(queue.kq, &changes, changes.len, null, 0, null));
+    try check(sys.kevent(darwinQueue.kq, &changes, changes.len, null, 0, null));
     self.udpCallback = callback;
 }
 
@@ -92,6 +96,11 @@ fn onEvent(callback: *EventCallback, event: *const Event) void {
     // Never null: events only arrive after `register`, which sets it.
     const udpCallback = self.udpCallback.?;
     udpCallback.onReadable(udpCallback, &self.udpSocket);
+}
+
+fn udpRegister(udpSocket: *UdpSocket, queue: *EventQueue, callback: *UdpCallback) UdpSocket.Error!void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
+    self.register(queue, callback) catch |err| return toUdpError(err);
 }
 
 fn udpSend(udpSocket: *UdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
