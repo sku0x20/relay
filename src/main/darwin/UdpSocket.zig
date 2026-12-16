@@ -75,8 +75,6 @@ pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
 
 /// The kernel keeps a pointer into `self`, and `self` one to `callback`: neither may move until closed.
 pub fn register(self: *DarwinUdpSocket, queue: *EventQueue, callback: *UdpCallback) !void {
-    // A macOS socket is only ever used with a macOS queue, so this is always a DarwinEventQueue.
-    const darwinQueue: *DarwinEventQueue = @fieldParentPtr("eventQueue", queue);
     const changes = [_]sys.Kevent{.{
         .ident = @intCast(self.socket),
         .filter = sys.READ.FILTER,
@@ -85,7 +83,7 @@ pub fn register(self: *DarwinUdpSocket, queue: *EventQueue, callback: *UdpCallba
         .data = 0,
         .udata = &self.callback,
     }};
-    try check(sys.kevent(darwinQueue.kq, &changes, changes.len, null, 0, null));
+    try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
     self.udpCallback = callback;
 }
 

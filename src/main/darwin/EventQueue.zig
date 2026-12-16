@@ -20,6 +20,12 @@ pub fn init() !DarwinEventQueue {
     return .{ .kq = kq };
 }
 
+/// Gets the macOS queue that `eventQueue` is a field of. Nothing checks that it really is one,
+/// but macOS sockets are only ever used with a macOS queue.
+pub fn from(eventQueue: *EventQueue) *DarwinEventQueue {
+    return @fieldParentPtr("eventQueue", eventQueue);
+}
+
 /// If a signal interrupts kevent, this returns 0 events instead of an error, so that the loop keeps running.
 /// This means it can return 0 before the timeout is up.
 pub fn wait(self: *const DarwinEventQueue, events: []Event, timeoutMs: ?u32) EventQueue.Error!usize {
@@ -52,13 +58,11 @@ pub fn close(self: *const DarwinEventQueue) !void {
 }
 
 fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32) EventQueue.Error!usize {
-    const self: *DarwinEventQueue = @fieldParentPtr("eventQueue", eventQueue);
-    return self.wait(events, timeoutMs);
+    return from(eventQueue).wait(events, timeoutMs);
 }
 
 fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
-    const self: *DarwinEventQueue = @fieldParentPtr("eventQueue", eventQueue);
-    return self.wake();
+    return from(eventQueue).wake();
 }
 
 fn ignore(_: *EventCallback, _: *const Event) void {}
