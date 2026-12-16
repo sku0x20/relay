@@ -10,6 +10,7 @@ pub const VTable = struct {
     send: *const fn (self: *UdpSocket, datagram: *const Datagram) Error!void,
     recv: *const fn (self: *UdpSocket, datagram: *Datagram) Error!void,
     close: *const fn (self: *UdpSocket) Error!void,
+    deinit: *const fn (self: *UdpSocket) void,
 };
 
 pub fn send(self: *UdpSocket, datagram: *const Datagram) Error!void {
@@ -25,5 +26,5 @@ pub fn close(self: *UdpSocket) Error!void {
 }
 
 pub fn deinit(self: *UdpSocket) void {
-    self.close() catch {};
+    self.vtable.deinit(self);
 }

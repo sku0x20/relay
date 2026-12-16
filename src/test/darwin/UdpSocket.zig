@@ -39,7 +39,15 @@ test "Again when nothing queued" {
     try testing.expectError(error.Again, socket.recv(&datagram));
 }
 
-// `deinit` calls `close`, so this covers both.
+test "recv fails after close" {
+    var socket = try UdpSocket.init(localhost);
+    try socket.udpSocket.close();
+
+    var buf: [16]u8 = undefined;
+    var datagram: Datagram = .{ .data = &buf, .len = 0, .peer = undefined };
+    try testing.expectError(error.Unexpected, socket.udpSocket.recv(&datagram));
+}
+
 test "recv fails after deinit" {
     var socket = try UdpSocket.init(localhost);
     socket.udpSocket.deinit();
