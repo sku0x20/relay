@@ -24,8 +24,11 @@ pub fn wait(self: *const DarwinEventQueue, events: []Event, timeoutMs: ?u32) Eve
     if (timeoutMs) |ms| timeout = .{ .sec = ms / 1000, .nsec = (ms % 1000) * 1_000_000 };
 
     const n = sys.kevent(self.kq, null, 0, @ptrCast(events.ptr), @intCast(events.len), if (timeoutMs == null) null else &timeout);
-    if (n == -1) return error.Unexpected;
-    return @intCast(n);
+    return switch (sys.errno(n)) {
+        .SUCCESS => @intCast(n),
+        .INTR => 0,
+        else => error.Unexpected,
+    };
 }
 
 pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {

@@ -83,3 +83,19 @@ test "wakes again after earlier wake" {
 
     try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000));
 }
+
+fn onAlarm(_: c_int) callconv(.c) void {}
+
+test "no events when signal interrupts wait" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+
+    _ = sys.signal(sys.SIG.ALRM, onAlarm);
+    defer _ = sys.signal(sys.SIG.ALRM, sys.SIG.DFL);
+    // Repeats, so an alarm that fires before `wait` sleeps cannot hang the test.
+    _ = sys.ualarm(10_000, 10_000);
+    defer _ = sys.ualarm(0, 0);
+
+    var events: [1]Event = undefined;
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, null));
+}

@@ -17,6 +17,7 @@ pub extern "c" fn getsockname(fd: c_int, addr: *anyopaque, len: *u32) c_int;
 pub extern "c" fn shutdown(fd: c_int, how: c_int) c_int;
 pub extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
 pub extern "c" fn signal(sig: c_int, handler: ?SIG.Handler) ?SIG.Handler;
+pub extern "c" fn ualarm(usecs: c_uint, interval: c_uint) c_uint;
 pub extern "c" fn kevent(
     kq: c_int,
     changelist: ?[*]const Kevent,
@@ -128,6 +129,7 @@ pub const SIG = struct {
     pub const Handler = *const fn (c_int) callconv(.c) void;
     pub const DFL: ?Handler = null; // SIG_DFL
     pub const PIPE: c_int = 13; // SIGPIPE
+    pub const ALRM: c_int = 14; // SIGALRM
 };
 
 // --- Errors ---
@@ -137,6 +139,7 @@ extern "c" fn __error() *c_int;
 pub const E = enum(c_int) {
     SUCCESS = 0,
     NOENT = 2,
+    INTR = 4,
     BADF = 9,
     PIPE = 32,
     AGAIN = 35,

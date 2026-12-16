@@ -12,6 +12,7 @@ pub const VTable = struct {
 };
 
 /// Returns how many `events` were filled. A null timeout waits forever, 0 does not wait.
+/// A signal can end the wait early, with 0 events.
 pub fn wait(self: *EventQueue, events: []Event, timeoutMs: ?u32) Error!usize {
     return self.vtable.wait(self, events, timeoutMs);
 }

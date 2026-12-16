@@ -131,6 +131,7 @@ fn check(rc: anytype) !void {
     return switch (sys.errno(rc)) {
         .SUCCESS => {},
         .NOENT => error.NoEnt,
+        .INTR => error.Intr,
         .BADF => error.BadF,
         .PIPE => error.Pipe,
         .AGAIN => error.Again,

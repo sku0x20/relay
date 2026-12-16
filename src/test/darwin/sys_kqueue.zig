@@ -170,3 +170,22 @@ test "ENOENT when no room for error event" {
     try std.testing.expectEqual(-1, rc);
     try std.testing.expectEqual(sys.E.NOENT, sys.errno(rc));
 }
+
+fn onAlarm(_: c_int) callconv(.c) void {}
+
+test "EINTR when signal interrupts wait" {
+    const kq = sys.kqueue();
+    defer _ = sys.close(kq);
+
+    _ = sys.signal(sys.SIG.ALRM, onAlarm);
+    defer _ = sys.signal(sys.SIG.ALRM, sys.SIG.DFL);
+    // repeats, so an alarm that fires before kevent sleeps cannot hang the test.
+    _ = sys.ualarm(10_000, 10_000);
+    defer _ = sys.ualarm(0, 0);
+
+    // signal() asks for interrupted calls to be restarted, but kevent never is.
+    var events: [1]sys.Kevent = undefined;
+    const rc = sys.kevent(kq, null, 0, &events, events.len, null);
+    try std.testing.expectEqual(-1, rc);
+    try std.testing.expectEqual(sys.E.INTR, sys.errno(rc));
+}
