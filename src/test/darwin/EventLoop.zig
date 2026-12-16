@@ -9,6 +9,7 @@ const EventQueue = @import("../../main/event/EventQueue.zig");
 const FakeQueue = struct {
     eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake } },
     ready: []const *EventCallback,
+    woken: bool = false,
 
     fn wait(eventQueue: *EventQueue, events: []Event, _: ?u32) EventQueue.Error!usize {
         const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
@@ -25,7 +26,10 @@ const FakeQueue = struct {
         return self.ready.len;
     }
 
-    fn wake(_: *EventQueue) EventQueue.Error!void {}
+    fn wake(eventQueue: *EventQueue) EventQueue.Error!void {
+        const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
+        self.woken = true;
+    }
 };
 
 const Counter = struct {
@@ -48,4 +52,47 @@ test "each ready callback called once" {
 
     try testing.expectEqual(1, first.calls);
     try testing.expectEqual(1, second.calls);
+}
+
+const Stopper = struct {
+    callback: EventCallback = .{ .onEvent = onEvent },
+    loop: *EventLoop = undefined,
+    calls: usize = 0,
+
+    fn onEvent(callback: *EventCallback, _: *const Event) void {
+        const self: *Stopper = @fieldParentPtr("callback", callback);
+        self.calls += 1;
+        if (self.calls == 3) self.loop.stop() catch unreachable;
+    }
+};
+
+test "runs until stopped" {
+    var stopper: Stopper = .{};
+    var queue: FakeQueue = .{ .ready = &.{&stopper.callback} };
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    stopper.loop = &loop;
+
+    try loop.run();
+
+    try testing.expectEqual(3, stopper.calls);
+}
+
+test "stop wakes queue" {
+    var queue: FakeQueue = .{ .ready = &.{} };
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+
+    try loop.stop();
+
+    try testing.expect(queue.woken);
+}
+
+test "nothing handled when already stopped" {
+    var counter: Counter = .{};
+    var queue: FakeQueue = .{ .ready = &.{&counter.callback} };
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+
+    try loop.stop();
+    try loop.run();
+
+    try testing.expectEqual(0, counter.calls);
 }
