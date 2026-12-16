@@ -11,7 +11,7 @@ pub const Error = error{Unexpected};
 pub const VTable = struct {
     wait: *const fn (self: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) Error!usize,
     wake: *const fn (self: *EventQueue) Error!void,
-    unregister: *const fn (self: *EventQueue, callback: *EventCallback) void,
+    unregister: *const fn (self: *EventQueue, callback: *const EventCallback) void,
 };
 
 /// Returns how many `events` were filled. A null timeout waits forever, 0 does not wait.
@@ -28,6 +28,6 @@ pub fn wake(self: *EventQueue) Error!void {
 }
 
 /// Asks the caller of `wait`, through its `removeCallback`, to drop the events it still has for `callback`.
-pub fn unregister(self: *EventQueue, callback: *EventCallback) void {
+pub fn unregister(self: *EventQueue, callback: *const EventCallback) void {
     self.vtable.unregister(self, callback);
 }

@@ -33,7 +33,7 @@ test "datagram received in onReadable" {
     defer queue.close() catch {};
     var loop: EventLoop = .{ .queue = &queue.eventQueue };
 
-    var sender = try DarwinUdpSocket.init(localhost);
+    const sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
     var socket = try DarwinUdpSocket.init(localhost);
     defer socket.deinit();
@@ -67,7 +67,7 @@ test "no onReadable after close" {
     defer queue.close() catch {};
     var loop: EventLoop = .{ .queue = &queue.eventQueue };
 
-    var sender = try DarwinUdpSocket.init(localhost);
+    const sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
     var first = try DarwinUdpSocket.init(localhost);
     defer first.deinit();

@@ -57,7 +57,7 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
     if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
 }
 
-pub fn unregister(self: *DarwinEventQueue, callback: *EventCallback) void {
+pub fn unregister(self: *DarwinEventQueue, callback: *const EventCallback) void {
     // Null until the first `wait`, when there are no events to remove yet.
     const removeCallback = self.removeCallback orelse return;
     removeCallback.onRemove(removeCallback, callback);
@@ -75,7 +75,7 @@ fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
     return from(eventQueue).wake();
 }
 
-fn queueUnregister(eventQueue: *EventQueue, callback: *EventCallback) void {
+fn queueUnregister(eventQueue: *EventQueue, callback: *const EventCallback) void {
     from(eventQueue).unregister(callback);
 }
 

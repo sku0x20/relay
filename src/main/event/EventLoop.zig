@@ -36,7 +36,7 @@ pub fn runOnce(self: *EventLoop, timeoutMs: ?u32) EventQueue.Error!void {
     }
 }
 
-fn onRemove(removeCallback: *RemoveCallback, callback: *EventCallback) void {
+fn onRemove(removeCallback: *RemoveCallback, callback: *const EventCallback) void {
     const self: *EventLoop = @fieldParentPtr("removeCallback", removeCallback);
     var i: usize = 0;
     while (i < self.batch.len) {

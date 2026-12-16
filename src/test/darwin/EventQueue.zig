@@ -7,7 +7,7 @@ const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
 
 fn onEvent(_: *EventCallback, _: *const Event) void {}
-fn onRemove(_: *RemoveCallback, _: *EventCallback) void {}
+fn onRemove(_: *RemoveCallback, _: *const EventCallback) void {}
 
 var noRemove: RemoveCallback = .{ .onRemove = onRemove };
 
@@ -106,9 +106,9 @@ test "no events when signal interrupts wait" {
 
 const Recorder = struct {
     removeCallback: RemoveCallback = .{ .onRemove = record },
-    removed: ?*EventCallback = null,
+    removed: ?*const EventCallback = null,
 
-    fn record(removeCallback: *RemoveCallback, callback: *EventCallback) void {
+    fn record(removeCallback: *RemoveCallback, callback: *const EventCallback) void {
         const self: *Recorder = @fieldParentPtr("removeCallback", removeCallback);
         self.removed = callback;
     }

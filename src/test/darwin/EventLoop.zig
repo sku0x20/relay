@@ -34,7 +34,7 @@ const FakeQueue = struct {
         self.woken = true;
     }
 
-    fn unregister(eventQueue: *EventQueue, callback: *EventCallback) void {
+    fn unregister(eventQueue: *EventQueue, callback: *const EventCallback) void {
         const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
         self.removeCallback.?.onRemove(self.removeCallback.?, callback);
     }

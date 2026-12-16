@@ -130,14 +130,14 @@ fn toUdpError(err: anyerror) UdpSocket.Error {
     };
 }
 
-pub fn close(self: *DarwinUdpSocket) !void {
+pub fn close(self: *const DarwinUdpSocket) !void {
     // The FD is closed first, so that no new event can arrive after the old ones are removed.
     const result = check(sys.close(self.socket));
     if (self.queue) |queue| queue.unregister(&self.callback);
     return result;
 }
 
-pub fn deinit(self: *DarwinUdpSocket) void {
+pub fn deinit(self: *const DarwinUdpSocket) void {
     self.close() catch {};
 }
 
