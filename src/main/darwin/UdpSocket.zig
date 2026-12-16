@@ -1,5 +1,6 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
+const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const Datagram = @import("../udp/Datagram.zig");
@@ -71,7 +72,7 @@ pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
 }
 
 /// The kernel keeps a pointer into `self`, and `self` one to `callback`: neither may move until closed.
-pub fn register(self: *DarwinUdpSocket, kq: i32, callback: *UdpCallback) !void {
+pub fn register(self: *DarwinUdpSocket, queue: *DarwinEventQueue, callback: *UdpCallback) !void {
     const changes = [_]sys.Kevent{.{
         .ident = @intCast(self.socket),
         .filter = sys.READ.FILTER,
@@ -80,7 +81,7 @@ pub fn register(self: *DarwinUdpSocket, kq: i32, callback: *UdpCallback) !void {
         .data = 0,
         .udata = &self.callback,
     }};
-    try check(sys.kevent(kq, &changes, changes.len, null, 0, null));
+    try check(sys.kevent(queue.kq, &changes, changes.len, null, 0, null));
     self.udpCallback = callback;
 }
 
