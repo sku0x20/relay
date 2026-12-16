@@ -1,8 +1,8 @@
 const testing = @import("std").testing;
-const sys = @import("../../main/darwin/sys.zig");
-const utils = @import("../../main/darwin/utils.zig");
 
+const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
 const DarwinUdpSocket = @import("../../main/darwin/UdpSocket.zig");
+const EventLoop = @import("../../main/event/EventLoop.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
 const UdpSocket = @import("../../main/udp/UdpSocket.zig");
 const UdpCallback = @import("../../main/udp/UdpCallback.zig");
@@ -28,9 +28,9 @@ const Receiver = struct {
 };
 
 test "datagram received in onReadable" {
-    const kq = sys.kqueue();
-    try testing.expect(kq != -1);
-    defer _ = sys.close(kq);
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
 
     const sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
@@ -38,18 +38,12 @@ test "datagram received in onReadable" {
     defer socket.deinit();
 
     var receiver: Receiver = .{};
-    try socket.register(kq, &receiver.callback);
+    try socket.register(queue.kq, &receiver.callback);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
 
-    var events: [1]sys.Kevent = undefined;
-    const timeout: sys.Timespec = .{ .sec = 1, .nsec = 0 };
-    try testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &timeout));
-
-    const event = utils.toEvent(&events[0]);
-    const callback = event.callback();
-    callback.onEvent(callback, event);
+    try loop.runOnce(1000);
 
     try testing.expectEqualStrings("hi", receiver.buf[0..receiver.len]);
 }
