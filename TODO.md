@@ -11,4 +11,8 @@ A mutex around the batch is not enough. It does not cover the first case, and ho
 
 Idea: when `close` comes from another thread, close the FD, wake the loop, and wait until the loop has finished its current batch. The waiting goes inside the loop's remove callback, so the `UdpSocket` and `EventQueue` interfaces stay the same.
 
-Open question: this deadlocks if a callback is itself waiting for the thread that called `close`. If that is not acceptable, `close` has to return at once and report later through something like `onClosed`, which changes the `UdpSocket` interface.
+Decided: `close` waits, and developers must not call it while holding a lock that a callback also takes. The callback would wait for the lock while `close` waits for the callback, and both would be stuck forever. Take the socket out of the shared data under the lock, unlock, then close it. Locks inside callbacks are fine otherwise, for example to push a datagram to a queue that a worker thread reads.
+
+The library cannot check this, so when this is built, write the rule in the doc comment of `UdpSocket.close`.
+
+The relay does not need any of this as long as both ends of a pipe are on the same loop.
