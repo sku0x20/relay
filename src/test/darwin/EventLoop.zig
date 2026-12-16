@@ -5,14 +5,17 @@ const Event = @import("../../main/event/Event.zig").Event;
 const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
+const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
 
 const FakeQueue = struct {
     eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake, .unregister = unregister } },
     ready: []const *EventCallback,
     woken: bool = false,
+    removeCallback: ?*RemoveCallback = null,
 
-    fn wait(eventQueue: *EventQueue, events: []Event, _: ?u32) EventQueue.Error!usize {
+    fn wait(eventQueue: *EventQueue, events: []Event, _: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
         const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
+        self.removeCallback = removeCallback;
         for (self.ready, events[0..self.ready.len]) |callback, *event| {
             event.* = utils.toEvent(&.{
                 .ident = 0,
@@ -31,7 +34,10 @@ const FakeQueue = struct {
         self.woken = true;
     }
 
-    fn unregister(_: *EventQueue, _: *EventCallback) void {}
+    fn unregister(eventQueue: *EventQueue, callback: *EventCallback) void {
+        const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
+        self.removeCallback.?.onRemove(self.removeCallback.?, callback);
+    }
 };
 
 const Counter = struct {
@@ -97,4 +103,29 @@ test "nothing handled when already stopped" {
     try loop.run();
 
     try testing.expectEqual(0, counter.calls);
+}
+
+const Remover = struct {
+    callback: EventCallback = .{ .onEvent = onEvent },
+    queue: *EventQueue = undefined,
+    target: *EventCallback,
+
+    fn onEvent(callback: *EventCallback, _: *const Event) void {
+        const self: *Remover = @fieldParentPtr("callback", callback);
+        self.queue.unregister(self.target);
+    }
+};
+
+test "only unregistered callback skipped" {
+    var removed: Counter = .{};
+    var kept: Counter = .{};
+    var remover: Remover = .{ .target = &removed.callback };
+    var queue: FakeQueue = .{ .ready = &.{ &remover.callback, &removed.callback, &kept.callback, &removed.callback } };
+    remover.queue = &queue.eventQueue;
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+
+    try loop.runOnce(0);
+
+    try testing.expectEqual(0, removed.calls);
+    try testing.expectEqual(1, kept.calls);
 }

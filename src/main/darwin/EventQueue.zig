@@ -2,11 +2,13 @@ const sys = @import("sys.zig");
 const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
+const RemoveCallback = @import("../event/RemoveCallback.zig");
 
 const DarwinEventQueue = @This();
 
 kq: i32,
 eventQueue: EventQueue = .{ .vtable = &vtable },
+removeCallback: ?*RemoveCallback = null,
 
 const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake, .unregister = queueUnregister };
 
@@ -28,7 +30,9 @@ pub fn from(eventQueue: *EventQueue) *DarwinEventQueue {
 
 /// If a signal interrupts kevent, this returns 0 events instead of an error, so that the loop keeps running.
 /// This means it can return 0 before the timeout is up.
-pub fn wait(self: *const DarwinEventQueue, events: []Event, timeoutMs: ?u32) EventQueue.Error!usize {
+pub fn wait(self: *DarwinEventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
+    self.removeCallback = removeCallback;
+
     var timeout: sys.Timespec = undefined;
     if (timeoutMs) |ms| timeout = .{ .sec = ms / 1000, .nsec = (ms % 1000) * 1_000_000 };
 
@@ -53,20 +57,26 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
     if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
 }
 
+pub fn unregister(self: *DarwinEventQueue, callback: *EventCallback) void {
+    // Null until the first `wait`, when there are no events to remove yet.
+    const removeCallback = self.removeCallback orelse return;
+    removeCallback.onRemove(removeCallback, callback);
+}
+
 pub fn close(self: *const DarwinEventQueue) !void {
     if (sys.close(self.kq) == -1) return error.Unexpected;
 }
 
-fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32) EventQueue.Error!usize {
-    return from(eventQueue).wait(events, timeoutMs);
+fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
+    return from(eventQueue).wait(events, timeoutMs, removeCallback);
 }
 
 fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
     return from(eventQueue).wake();
 }
 
-fn queueUnregister(_: *EventQueue, _: *EventCallback) void {
-    @panic("TODO: unregister");
+fn queueUnregister(eventQueue: *EventQueue, callback: *EventCallback) void {
+    from(eventQueue).unregister(callback);
 }
 
 fn ignore(_: *EventCallback, _: *const Event) void {}

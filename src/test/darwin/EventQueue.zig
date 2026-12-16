@@ -4,8 +4,12 @@ const sys = @import("../../main/darwin/sys.zig");
 const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
 const Event = @import("../../main/event/Event.zig").Event;
 const EventCallback = @import("../../main/event/Event.zig").EventCallback;
+const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
 
 fn onEvent(_: *EventCallback, _: *const Event) void {}
+fn onRemove(_: *RemoveCallback, _: *EventCallback) void {}
+
+var noRemove: RemoveCallback = .{ .onRemove = onRemove };
 
 fn trigger(kq: i32, ident: usize, callback: *EventCallback) !void {
     var change = [_]sys.Kevent{.{
@@ -26,7 +30,7 @@ test "no events when nothing ready" {
     defer queue.close() catch {};
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove));
 }
 
 test "one event per ready callback" {
@@ -39,7 +43,7 @@ test "one event per ready callback" {
     try trigger(queue.kq, 2, &second);
 
     var events: [3]Event = undefined;
-    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null));
+    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null, &noRemove));
 
     // kqueue does not promise an order.
     const a = events[0].callback();
@@ -54,7 +58,7 @@ test "wait returns after wake" {
     try queue.eventQueue.wake();
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000));
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove));
 
     // The loop calls every event's callback, so the wake's must be callable too.
     const callback = events[0].callback();
@@ -67,9 +71,9 @@ test "one wake ends one wait" {
     var events: [1]Event = undefined;
 
     try queue.eventQueue.wake();
-    _ = try queue.eventQueue.wait(&events, 1000);
+    _ = try queue.eventQueue.wait(&events, 1000, &noRemove);
 
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove));
 }
 
 test "wakes again after earlier wake" {
@@ -78,10 +82,10 @@ test "wakes again after earlier wake" {
     var events: [1]Event = undefined;
 
     try queue.eventQueue.wake();
-    _ = try queue.eventQueue.wait(&events, 1000);
+    _ = try queue.eventQueue.wait(&events, 1000, &noRemove);
     try queue.eventQueue.wake();
 
-    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000));
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove));
 }
 
 fn onAlarm(_: c_int) callconv(.c) void {}
@@ -97,5 +101,28 @@ test "no events when signal interrupts wait" {
     defer _ = sys.ualarm(0, 0);
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, null));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, null, &noRemove));
+}
+
+const Recorder = struct {
+    removeCallback: RemoveCallback = .{ .onRemove = record },
+    removed: ?*EventCallback = null,
+
+    fn record(removeCallback: *RemoveCallback, callback: *EventCallback) void {
+        const self: *Recorder = @fieldParentPtr("removeCallback", removeCallback);
+        self.removed = callback;
+    }
+};
+
+test "unregister calls remove callback" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+    var recorder: Recorder = .{};
+    var callback: EventCallback = .{ .onEvent = onEvent };
+
+    var events: [1]Event = undefined;
+    _ = try queue.eventQueue.wait(&events, 0, &recorder.removeCallback);
+    queue.eventQueue.unregister(&callback);
+
+    try testing.expectEqual(&callback, recorder.removed);
 }
