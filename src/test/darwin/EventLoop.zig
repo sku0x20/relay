@@ -7,7 +7,7 @@ const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
 
 const FakeQueue = struct {
-    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait } },
+    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake } },
     ready: []const *EventCallback,
 
     fn wait(eventQueue: *EventQueue, events: []Event, _: ?u32) EventQueue.Error!usize {
@@ -24,6 +24,8 @@ const FakeQueue = struct {
         }
         return self.ready.len;
     }
+
+    fn wake(_: *EventQueue) EventQueue.Error!void {}
 };
 
 const Counter = struct {

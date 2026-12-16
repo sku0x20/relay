@@ -1,5 +1,6 @@
 const sys = @import("sys.zig");
 const Event = @import("../event/Event.zig").Event;
+const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 
 const DarwinEventQueue = @This();
@@ -7,7 +8,10 @@ const DarwinEventQueue = @This();
 kq: i32,
 eventQueue: EventQueue = .{ .vtable = &vtable },
 
-const vtable: EventQueue.VTable = .{ .wait = queueWait };
+const vtable: EventQueue.VTable = .{ .wait = queueWait, .wake = queueWake };
+
+// Shared by all queues and not a field, so a queue can still be moved: the kernel keeps this pointer.
+var wakeCallback: EventCallback = .{ .onEvent = ignore };
 
 pub fn init() !DarwinEventQueue {
     const kq = sys.kqueue();
@@ -24,6 +28,19 @@ pub fn wait(self: *const DarwinEventQueue, events: []Event, timeoutMs: ?u32) Eve
     return @intCast(n);
 }
 
+pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
+    const changes = [_]sys.Kevent{.{
+        .ident = 0,
+        .filter = sys.USER.FILTER,
+        // Without CLEAR the event stays ready and every later wait returns at once.
+        .flags = sys.EV.ADD | sys.EV.CLEAR,
+        .fflags = sys.USER.TRIGGER,
+        .data = 0,
+        .udata = &wakeCallback,
+    }};
+    if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
+}
+
 pub fn close(self: *const DarwinEventQueue) !void {
     if (sys.close(self.kq) == -1) return error.Unexpected;
 }
@@ -32,3 +49,10 @@ fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32) EventQue
     const self: *DarwinEventQueue = @fieldParentPtr("eventQueue", eventQueue);
     return self.wait(events, timeoutMs);
 }
+
+fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
+    const self: *DarwinEventQueue = @fieldParentPtr("eventQueue", eventQueue);
+    return self.wake();
+}
+
+fn ignore(_: *EventCallback, _: *const Event) void {}

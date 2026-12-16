@@ -46,3 +46,40 @@ test "one event per ready callback" {
     const b = events[1].callback();
     try testing.expect((a == &first and b == &second) or (a == &second and b == &first));
 }
+
+test "wait returns after wake" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+
+    try queue.eventQueue.wake();
+
+    var events: [1]Event = undefined;
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000));
+
+    // The loop calls every event's callback, so the wake's must be callable too.
+    const callback = events[0].callback();
+    callback.onEvent(callback, &events[0]);
+}
+
+test "one wake ends one wait" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+    var events: [1]Event = undefined;
+
+    try queue.eventQueue.wake();
+    _ = try queue.eventQueue.wait(&events, 1000);
+
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0));
+}
+
+test "wakes again after earlier wake" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+    var events: [1]Event = undefined;
+
+    try queue.eventQueue.wake();
+    _ = try queue.eventQueue.wait(&events, 1000);
+    try queue.eventQueue.wake();
+
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000));
+}
