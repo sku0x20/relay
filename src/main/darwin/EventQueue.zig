@@ -20,6 +20,8 @@ pub fn init() !DarwinEventQueue {
     return .{ .kq = kq };
 }
 
+/// If a signal interrupts kevent, this returns 0 events instead of an error, so that the loop keeps running.
+/// This means it can return 0 before the timeout is up.
 pub fn wait(self: *const DarwinEventQueue, events: []Event, timeoutMs: ?u32) EventQueue.Error!usize {
     var timeout: sys.Timespec = undefined;
     if (timeoutMs) |ms| timeout = .{ .sec = ms / 1000, .nsec = (ms % 1000) * 1_000_000 };
