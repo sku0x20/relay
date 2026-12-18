@@ -12,6 +12,7 @@ test "datagram sent back to sender" {
     var server = try std.process.spawn(testing.io, .{
         .argv = &.{ relay_exe, "0" },
         .stdout = .pipe,
+        .stderr = .ignore,
     });
     defer server.kill(testing.io);
 

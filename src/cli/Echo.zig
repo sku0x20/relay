@@ -14,8 +14,16 @@ buf: [65535]u8 = undefined,
 pub fn onReadable(self: *Echo, socket: *UdpSocket) void {
     var datagram: Datagram = .{ .data = &self.buf, .len = 0, .peer = undefined };
     socket.recv(&datagram) catch |err| return report("receive", err);
+    print(&datagram);
     // `peer` is the sender, so this goes back to where it came from.
     socket.send(&datagram) catch |err| return report("send", err);
+}
+
+fn print(datagram: *const Datagram) void {
+    const ip: [4]u8 = @bitCast(std.mem.nativeToBig(u32, datagram.peer.addr));
+    const data = datagram.data[0..datagram.len];
+    // Escaped, because a datagram can hold anything, also bytes that would mess up the terminal.
+    std.log.info("{d}.{d}.{d}.{d}:{d} sent {d} bytes: {f}", .{ ip[0], ip[1], ip[2], ip[3], datagram.peer.port, data.len, std.zig.fmtString(data) });
 }
 
 fn report(action: []const u8, err: UdpSocket.Error) void {
