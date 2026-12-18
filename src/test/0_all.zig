@@ -3,6 +3,8 @@
 const builtin = @import("builtin");
 
 comptime {
+    _ = @import("event/EventLoop.zig");
+    _ = @import("event/EventQueue.zig");
     _ = @import("main.zig");
     _ = @import("polymorphism/downcast.zig");
     _ = @import("polymorphism/implement.zig");
@@ -13,9 +15,7 @@ comptime {
     if (builtin.os.tag.isDarwin()) {
         _ = @import("darwin/0_all.zig");
 
-        // Shared by all platforms, but only macOS has the implementations so far.
-        _ = @import("event/EventLoop.zig");
-        _ = @import("event/EventQueue.zig");
+        // Shared by all platforms, but only macOS has a UdpSocket so far.
         _ = @import("udp/UdpSocket.zig");
         _ = @import("udp/UdpSocketQueue.zig");
     }
