@@ -23,7 +23,7 @@ pub fn wait(self: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback:
 }
 
 /// Makes a sleeping `wait` return, or the next one if none is sleeping. Safe to call from another thread.
-/// The wake takes a slot in `events`, with a callback that does nothing.
+/// The wake takes a slot in `events`, as an event without a source.
 pub fn wake(self: *EventQueue) Error!void {
     return self.vtable.wake(self);
 }

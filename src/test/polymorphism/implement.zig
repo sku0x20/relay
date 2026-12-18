@@ -14,7 +14,7 @@ const Rect = struct {
     width: u32 = 0,
     height: u32 = 0,
     border: u32 = 0,
-    shape: Shape = .{ .vtable = &implement(Rect, "shape") },
+    shape: Shape = implement(Rect, Shape),
 
     pub fn area(self: *const Rect) error{Empty}!u32 {
         if (self.width == 0) return error.Empty;

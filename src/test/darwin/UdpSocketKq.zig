@@ -16,7 +16,7 @@ const localhost: SocketAddress = .{
 };
 
 const Receiver = struct {
-    callback: UdpCallback = .{ .vtable = &implement(Receiver, "callback") },
+    callback: UdpCallback = implement(Receiver, UdpCallback),
     buf: [16]u8 = undefined,
     len: usize = 0,
 
@@ -71,7 +71,7 @@ test "no events after unregister" {
 
 // Each one closes the other, because kqueue does not promise which is called first.
 const Closer = struct {
-    callback: UdpCallback = .{ .vtable = &implement(Closer, "callback") },
+    callback: UdpCallback = implement(Closer, UdpCallback),
     other: *UdpSocket,
     calls: usize = 0,
 

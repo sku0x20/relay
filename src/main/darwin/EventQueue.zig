@@ -1,6 +1,5 @@
 const sys = @import("sys.zig");
 const Event = @import("../event/Event.zig").Event;
-const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
 const downcast = @import("../polymorphism/downcast.zig").downcast;
@@ -10,20 +9,8 @@ const RemoveCallback = @import("../event/RemoveCallback.zig");
 const DarwinEventQueue = @This();
 
 kq: i32,
-eventQueue: EventQueue = .{ .vtable = &vtable },
+eventQueue: EventQueue = implement(DarwinEventQueue, EventQueue),
 removeCallback: ?*RemoveCallback = null,
-
-const vtable = implement(DarwinEventQueue, "eventQueue");
-
-// The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
-// All queues share this one, because it uses no data from the queue.
-const Waker = struct {
-    callback: EventCallback = .{ .vtable = &implement(Waker, "callback") },
-
-    pub fn onEvent(_: *Waker, _: *const Event) void {}
-};
-
-var waker: Waker = .{};
 
 pub fn init() !DarwinEventQueue {
     const kq = sys.kqueue();
@@ -34,7 +21,7 @@ pub fn init() !DarwinEventQueue {
 /// Gets the macOS queue that `eventQueue` is a field of. Nothing checks that it really is one,
 /// but macOS sockets are only ever used with a macOS queue.
 pub fn from(eventQueue: *EventQueue) *DarwinEventQueue {
-    return downcast(DarwinEventQueue, "eventQueue", eventQueue);
+    return downcast(DarwinEventQueue, eventQueue);
 }
 
 /// If a signal interrupts kevent, this returns 0 events instead of an error, so that the loop keeps running.
@@ -61,7 +48,7 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
         .flags = sys.EV.ADD | sys.EV.CLEAR,
         .fflags = sys.USER.TRIGGER,
         .data = 0,
-        .udata = &waker.callback,
+        .udata = null,
     }};
     if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
 }
@@ -74,7 +61,7 @@ pub fn unregister(self: *DarwinEventQueue, source: *EventSource) void {
     source.remove(&self.eventQueue);
     // Null until the first `wait`, when there are no events to remove yet.
     const removeCallback = self.removeCallback orelse return;
-    removeCallback.onRemove(&source.callback);
+    removeCallback.onRemove(source);
 }
 
 pub fn close(self: *DarwinEventQueue) !void {

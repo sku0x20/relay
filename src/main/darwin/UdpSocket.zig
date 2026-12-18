@@ -14,14 +14,10 @@ const DarwinUdpSocket = @This();
 
 socket: i32,
 address: SocketAddress,
-udpSocket: UdpSocket = .{ .vtable = &vtable },
-source: EventSource = .{ .vtable = &sourceVtable, .callback = .{ .vtable = &callbackVtable } },
+udpSocket: UdpSocket = implement(DarwinUdpSocket, UdpSocket),
+source: EventSource = implement(DarwinUdpSocket, EventSource),
 udpCallback: ?*UdpCallback = null,
 queue: ?*EventQueue = null,
-
-const vtable = implement(DarwinUdpSocket, "udpSocket");
-const sourceVtable = implement(DarwinUdpSocket, "source");
-const callbackVtable = implement(DarwinUdpSocket, "source.callback");
 
 pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -92,7 +88,7 @@ fn changeRead(self: *DarwinUdpSocket, queue: *EventQueue, flags: u16) !void {
         .flags = flags,
         .fflags = 0,
         .data = 0,
-        .udata = &self.source.callback,
+        .udata = &self.source,
     }};
     try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
 }
