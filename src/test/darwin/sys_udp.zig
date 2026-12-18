@@ -1,5 +1,6 @@
 const std = @import("std");
 const sys = @import("../../main/darwin/sys.zig");
+const stress = @import("build_options").stress;
 
 test "datagrams read one per recv" {
     const receiver = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -103,6 +104,8 @@ test "datagram truncated to buffer, rest discarded" {
 }
 
 test "still writable after many sends" {
+    if (!stress) return error.SkipZigTest;
+
     const receiver = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
     try std.testing.expect(receiver >= 0);
     defer _ = sys.close(receiver);

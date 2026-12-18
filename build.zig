@@ -4,6 +4,7 @@ pub fn build(b: *std.Build) void {
     // --- Options ---
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const stress = b.option(bool, "stress", "Also run stress tests") orelse false;
 
     // --- Executable ---
     const exe = b.addExecutable(.{
@@ -32,6 +33,10 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }),
     });
+
+    const unit_options = b.addOptions();
+    unit_options.addOption(bool, "stress", stress);
+    unit_tests.root_module.addOptions("build_options", unit_options);
 
     const run_unit = b.addRunArtifact(unit_tests);
 
