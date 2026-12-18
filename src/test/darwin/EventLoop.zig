@@ -5,10 +5,11 @@ const Event = @import("../../main/event/Event.zig").Event;
 const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
+const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
 
 const FakeQueue = struct {
-    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake, .unregister = unregister } },
+    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake, .register = register, .unregister = unregister } },
     ready: []const *EventCallback,
     woken: bool = false,
     removeCallback: ?*RemoveCallback = null,
@@ -34,9 +35,11 @@ const FakeQueue = struct {
         self.woken = true;
     }
 
-    fn unregister(eventQueue: *EventQueue, callback: *const EventCallback) void {
+    fn register(_: *EventQueue, _: *EventSource) EventQueue.Error!void {}
+
+    fn unregister(eventQueue: *EventQueue, source: *EventSource) void {
         const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
-        self.removeCallback.?.onRemove(self.removeCallback.?, callback);
+        self.removeCallback.?.onRemove(self.removeCallback.?, &source.callback);
     }
 };
 
@@ -105,10 +108,24 @@ test "nothing handled when already stopped" {
     try testing.expectEqual(0, counter.calls);
 }
 
+const CountingSource = struct {
+    source: EventSource = .{ .vtable = &.{ .add = add, .remove = remove }, .callback = .{ .onEvent = onEvent } },
+    calls: usize = 0,
+
+    fn add(_: *EventSource, _: *EventQueue) EventQueue.Error!void {}
+    fn remove(_: *EventSource, _: *EventQueue) void {}
+
+    fn onEvent(callback: *EventCallback, _: *const Event) void {
+        const source: *EventSource = @fieldParentPtr("callback", callback);
+        const self: *CountingSource = @fieldParentPtr("source", source);
+        self.calls += 1;
+    }
+};
+
 const Remover = struct {
     callback: EventCallback = .{ .onEvent = onEvent },
     queue: *EventQueue = undefined,
-    target: *EventCallback,
+    target: *EventSource,
 
     fn onEvent(callback: *EventCallback, _: *const Event) void {
         const self: *Remover = @fieldParentPtr("callback", callback);
@@ -116,11 +133,11 @@ const Remover = struct {
     }
 };
 
-test "only unregistered callback skipped" {
-    var removed: Counter = .{};
+test "only unregistered source skipped" {
+    var removed: CountingSource = .{};
     var kept: Counter = .{};
-    var remover: Remover = .{ .target = &removed.callback };
-    var queue: FakeQueue = .{ .ready = &.{ &remover.callback, &removed.callback, &kept.callback, &removed.callback } };
+    var remover: Remover = .{ .target = &removed.source };
+    var queue: FakeQueue = .{ .ready = &.{ &remover.callback, &removed.source.callback, &kept.callback, &removed.source.callback } };
     remover.queue = &queue.eventQueue;
     var loop: EventLoop = .{ .queue = &queue.eventQueue };
 

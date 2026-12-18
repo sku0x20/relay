@@ -1,5 +1,5 @@
 const Event = @import("Event.zig").Event;
-const EventCallback = @import("Event.zig").EventCallback;
+const EventSource = @import("EventSource.zig");
 const RemoveCallback = @import("RemoveCallback.zig");
 
 const EventQueue = @This();
@@ -11,7 +11,8 @@ pub const Error = error{Unexpected};
 pub const VTable = struct {
     wait: *const fn (self: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) Error!usize,
     wake: *const fn (self: *EventQueue) Error!void,
-    unregister: *const fn (self: *EventQueue, callback: *const EventCallback) void,
+    register: *const fn (self: *EventQueue, source: *EventSource) Error!void,
+    unregister: *const fn (self: *EventQueue, source: *EventSource) void,
 };
 
 /// Returns how many `events` were filled. A null timeout waits forever, 0 does not wait.
@@ -27,7 +28,14 @@ pub fn wake(self: *EventQueue) Error!void {
     return self.vtable.wake(self);
 }
 
-/// Asks the caller of `wait`, through its `removeCallback`, to drop the events it still has for `callback`.
-pub fn unregister(self: *EventQueue, callback: *const EventCallback) void {
-    self.vtable.unregister(self, callback);
+/// The kernel keeps a pointer to `source`, so it may not move until it is unregistered.
+/// The source may keep a pointer to the queue, so unregister or close the source before closing the queue.
+pub fn register(self: *EventQueue, source: *EventSource) Error!void {
+    return self.vtable.register(self, source);
+}
+
+/// Stops the kernel from reporting `source`, then asks the caller of `wait`, through its `removeCallback`,
+/// to drop the events it still has for it.
+pub fn unregister(self: *EventQueue, source: *EventSource) void {
+    self.vtable.unregister(self, source);
 }

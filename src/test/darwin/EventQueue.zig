@@ -4,6 +4,8 @@ const sys = @import("../../main/darwin/sys.zig");
 const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
 const Event = @import("../../main/event/Event.zig").Event;
 const EventCallback = @import("../../main/event/Event.zig").EventCallback;
+const EventQueue = @import("../../main/event/EventQueue.zig");
+const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
 
 fn onEvent(_: *EventCallback, _: *const Event) void {}
@@ -114,15 +116,18 @@ const Recorder = struct {
     }
 };
 
+fn add(_: *EventSource, _: *EventQueue) EventQueue.Error!void {}
+fn remove(_: *EventSource, _: *EventQueue) void {}
+
 test "unregister calls remove callback" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
     var recorder: Recorder = .{};
-    var callback: EventCallback = .{ .onEvent = onEvent };
+    var source: EventSource = .{ .vtable = &.{ .add = add, .remove = remove }, .callback = .{ .onEvent = onEvent } };
 
     var events: [1]Event = undefined;
     _ = try queue.eventQueue.wait(&events, 0, &recorder.removeCallback);
-    queue.eventQueue.unregister(&callback);
+    queue.eventQueue.unregister(&source);
 
-    try testing.expectEqual(&callback, recorder.removed);
+    try testing.expectEqual(&source.callback, recorder.removed);
 }

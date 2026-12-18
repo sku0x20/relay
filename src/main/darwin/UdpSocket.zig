@@ -4,6 +4,7 @@ const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
@@ -14,17 +15,19 @@ const DarwinUdpSocket = @This();
 socket: i32,
 address: SocketAddress,
 udpSocket: UdpSocket = .{ .vtable = &vtable },
-callback: EventCallback = .{ .onEvent = onEvent },
+source: EventSource = .{ .vtable = &sourceVtable, .callback = .{ .onEvent = onEvent } },
 udpCallback: ?*UdpCallback = null,
 queue: ?*EventQueue = null,
 
 const vtable: UdpSocket.VTable = .{
-    .register = udpRegister,
+    .setReadCallback = udpSetReadCallback,
     .send = udpSend,
     .recv = udpRecv,
     .close = udpClose,
     .deinit = udpDeinit,
 };
+
+const sourceVtable: EventSource.VTable = .{ .add = sourceAdd, .remove = sourceRemove };
 
 pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -74,33 +77,48 @@ pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
     datagram.peer = fromSockaddr(addr);
 }
 
-/// The kernel keeps a pointer into `self`, and `self` one to `callback`: neither may move until closed.
-pub fn register(self: *DarwinUdpSocket, queue: *EventQueue, callback: *UdpCallback) !void {
-    const changes = [_]sys.Kevent{.{
-        .ident = @intCast(self.socket),
-        .filter = sys.READ.FILTER,
-        .flags = sys.EV.ADD,
-        .fflags = 0,
-        .data = 0,
-        .udata = &self.callback,
-    }};
-    try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
+pub fn setReadCallback(self: *DarwinUdpSocket, callback: *UdpCallback) void {
     self.udpCallback = callback;
+}
+
+fn sourceAdd(source: *EventSource, queue: *EventQueue) EventQueue.Error!void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
+    self.changeRead(queue, sys.EV.ADD) catch return error.Unexpected;
     self.queue = queue;
 }
 
+fn sourceRemove(source: *EventSource, queue: *EventQueue) void {
+    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
+    self.changeRead(queue, sys.EV.DELETE) catch {};
+    self.queue = null;
+}
+
+fn changeRead(self: *DarwinUdpSocket, queue: *EventQueue, flags: u16) !void {
+    const changes = [_]sys.Kevent{.{
+        .ident = @intCast(self.socket),
+        .filter = sys.READ.FILTER,
+        .flags = flags,
+        .fflags = 0,
+        .data = 0,
+        .udata = &self.source.callback,
+    }};
+    try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
+}
+
 fn onEvent(callback: *EventCallback, event: *const Event) void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("callback", callback);
+    const source: *EventSource = @fieldParentPtr("callback", callback);
+    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
     if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
-    // Never null: events only arrive after `register`, which sets it.
+    // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
+    // because the kernel reports the socket again until its datagrams are read.
     const udpCallback = self.udpCallback.?;
     udpCallback.onReadable(udpCallback, &self.udpSocket);
 }
 
-fn udpRegister(udpSocket: *UdpSocket, queue: *EventQueue, callback: *UdpCallback) UdpSocket.Error!void {
+fn udpSetReadCallback(udpSocket: *UdpSocket, callback: *UdpCallback) void {
     const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.register(queue, callback) catch |err| return toUdpError(err);
+    self.setReadCallback(callback);
 }
 
 fn udpSend(udpSocket: *UdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
@@ -131,7 +149,7 @@ fn toUdpError(err: anyerror) UdpSocket.Error {
 }
 
 pub fn close(self: *DarwinUdpSocket) !void {
-    if (self.queue) |queue| queue.unregister(&self.callback);
+    if (self.queue) |queue| queue.unregister(&self.source);
     try check(sys.close(self.socket));
 }
 

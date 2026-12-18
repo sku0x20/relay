@@ -39,7 +39,8 @@ test "datagram received in onReadable" {
     defer socket.deinit();
 
     var receiver: Receiver = .{};
-    try socket.udpSocket.register(&queue.eventQueue, &receiver.callback);
+    socket.udpSocket.setReadCallback(&receiver.callback);
+    try queue.eventQueue.register(&socket.source);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
@@ -47,6 +48,26 @@ test "datagram received in onReadable" {
     try loop.runOnce(1000);
 
     try testing.expectEqualStrings("hi", receiver.buf[0..receiver.len]);
+}
+
+test "no events after unregister" {
+    var queue = try DarwinEventQueue.init();
+    defer queue.close() catch {};
+    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+
+    var sender = try DarwinUdpSocket.init(localhost);
+    defer sender.deinit();
+    var socket = try DarwinUdpSocket.init(localhost);
+    defer socket.deinit();
+
+    try queue.eventQueue.register(&socket.source);
+    queue.eventQueue.unregister(&socket.source);
+
+    var payload = "hi".*;
+    try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
+
+    var events: [1]Event = undefined;
+    try testing.expectEqual(0, try queue.wait(&events, 100, &loop.removeCallback));
 }
 
 // Each one closes the other, because kqueue does not promise which is called first.
@@ -76,8 +97,10 @@ test "no onReadable after close" {
 
     var firstCloser: Closer = .{ .other = &second.udpSocket };
     var secondCloser: Closer = .{ .other = &first.udpSocket };
-    try first.udpSocket.register(&queue.eventQueue, &firstCloser.callback);
-    try second.udpSocket.register(&queue.eventQueue, &secondCloser.callback);
+    first.udpSocket.setReadCallback(&firstCloser.callback);
+    second.udpSocket.setReadCallback(&secondCloser.callback);
+    try queue.eventQueue.register(&first.source);
+    try queue.eventQueue.register(&second.source);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = first.address });
