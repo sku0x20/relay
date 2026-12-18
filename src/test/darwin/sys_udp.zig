@@ -101,3 +101,55 @@ test "datagram truncated to buffer, rest discarded" {
     try std.testing.expectEqual(2, sys.recvfrom(receiver, &buf, buf.len, 0, null, null));
     try std.testing.expectEqualStrings("ef", buf[0..2]);
 }
+
+test "still writable after many sends" {
+    const receiver = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
+    try std.testing.expect(receiver >= 0);
+    defer _ = sys.close(receiver);
+
+    var addr: sys.SockaddrIn = .{
+        .port = 0,
+        .addr = std.mem.nativeToBig(u32, sys.INADDR.LOOPBACK),
+    };
+    var len: u32 = @sizeOf(sys.SockaddrIn);
+    try std.testing.expectEqual(0, sys.bind(receiver, &addr, len));
+    try std.testing.expectEqual(0, sys.getsockname(receiver, &addr, &len));
+
+    const sender = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
+    try std.testing.expect(sender >= 0);
+    defer _ = sys.close(sender);
+    // a full buffer would fail with EAGAIN instead of blocking.
+    const flags = sys.fcntl(sender, sys.F.GETFL);
+    try std.testing.expectEqual(0, sys.fcntl(sender, sys.F.SETFL, flags | sys.O.NONBLOCK));
+
+    const kq = sys.kqueue();
+    defer _ = sys.close(kq);
+
+    const add = [_]sys.Kevent{.{
+        .ident = @intCast(sender),
+        .filter = sys.WRITE.FILTER,
+        .flags = sys.EV.ADD,
+        .fflags = 0,
+        .data = 0,
+        .udata = null,
+    }};
+    try std.testing.expectEqual(0, sys.kevent(kq, &add, add.len, null, 0, null));
+
+    const now: sys.Timespec = .{ .sec = 0, .nsec = 0 };
+    var events: [1]sys.Kevent = undefined;
+    try std.testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &now));
+    // for WRITE, data is the free space in the send buffer.
+    const space = events[0].data;
+
+    // far more than fits in the send buffer, and nobody reads it.
+    const payload: [1200]u8 = @splat(1);
+    const sends = 1000;
+    try std.testing.expect(space < payload.len * sends);
+    for (0..sends) |_| {
+        try std.testing.expectEqual(1200, sys.sendto(sender, &payload, payload.len, 0, &addr, len));
+    }
+
+    // UDP does not keep datagrams in the send buffer, so WRITE never tells when to retry a send.
+    try std.testing.expectEqual(1, sys.kevent(kq, null, 0, &events, events.len, &now));
+    try std.testing.expectEqual(space, events[0].data);
+}
