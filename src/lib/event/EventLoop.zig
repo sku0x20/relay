@@ -1,4 +1,4 @@
-const Event = @import("Event.zig").Event;
+const Event = @import("Event.zig");
 const EventSource = @import("EventSource.zig");
 const EventQueue = @import("EventQueue.zig");
 const RemoveCallback = @import("RemoveCallback.zig");

@@ -1,5 +1,5 @@
 const testing = @import("std").testing;
-const upcast = @import("../../main/polymorphism/upcast.zig").upcast;
+const upcast = @import("../../lib/polymorphism/upcast.zig").upcast;
 
 const First = struct { id: u32 = 0 };
 const Second = struct { id: u32 = 0 };

@@ -1,13 +1,13 @@
 const testing = @import("std").testing;
 const platform = @import("../platform.zig").platform;
 
-const Event = @import("../../main/event/Event.zig").Event;
-const EventLoop = @import("../../main/event/EventLoop.zig");
-const Datagram = @import("../../main/udp/Datagram.zig");
-const UdpSocket = @import("../../main/udp/UdpSocket.zig");
-const UdpCallback = @import("../../main/udp/UdpCallback.zig");
-const SocketAddress = @import("../../main/SocketAddress.zig");
-const implement = @import("../../main/polymorphism/implement.zig").implement;
+const Event = @import("../../lib/event/Event.zig");
+const EventLoop = @import("../../lib/event/EventLoop.zig");
+const Datagram = @import("../../lib/udp/Datagram.zig");
+const UdpSocket = @import("../../lib/udp/UdpSocket.zig");
+const UdpCallback = @import("../../lib/udp/UdpCallback.zig");
+const SocketAddress = @import("../../lib/SocketAddress.zig");
+const implement = @import("../../lib/polymorphism/implement.zig").implement;
 
 const localhost: SocketAddress = .{
     .addr = 0x7f000001,

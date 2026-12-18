@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/darwin/sys.zig");
+const sys = @import("../../lib/darwin/sys.zig");
 
 test "socket readable after peer write" {
     var fds: [2]c_int = undefined;

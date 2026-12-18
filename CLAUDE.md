@@ -18,7 +18,7 @@
 
 - Zig APIs from memory are usually from older versions and won't compile. Check the installed stdlib (`$(mise where zig)/lib/std`) before using one.
 
-- `src/main` does not import std: use `sys.zig` bindings and builtins (`@byteSwap`, `@bitCast`), and hand-write small helpers.
+- `src/lib` does not import std: use `sys.zig` bindings and builtins (`@byteSwap`, `@bitCast`), and hand-write small helpers.
 - Tests may use only these from std: `std.testing`, `std.mem.nativeToBig`, and `std.process` in e2e to run the relay binary. Ask before adding to this list.
 - Never use std's socket or networking APIs, not even as the other end in a test: relay builds sockets from scratch. Use `UdpSocket`, or `sys.zig` in `sys_*` tests.
 - No comments, doc comments included, unless they explain something non-obvious.
@@ -26,6 +26,8 @@
 - No general-purpose Kqueue wrapper: one was tried and removed (70a35d8). Build on `sys.zig` directly.
 - relay is a library first, with the CLI built on top. Library code never switches on the OS: platform differences go behind a vtable interface (`UdpSocket`, `EventQueue`).
 - The one exception is `platform.zig`, only for types whose memory layout the kernel dictates (`Event`).
+- The CLI (`src/cli`) uses the library like any other user, with `@import("relay")`. It may use std, except its socket and networking APIs.
+- `src/lib.zig` is generated: run `zig build gen` after adding, renaming or removing a file in `src/lib`. A file whose main content is one struct is that struct (`Event.zig`), so that its name is not doubled.
 - Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
 - The library is transparent: its users can reach every part of it and replace any part with their own. Nothing is hidden as internal, not even `sys.zig`, because someone who writes their own `EventSource` needs it.
 - Interfaces have no logic: each function only forwards to its own vtable entry, even when it could be built from another one (`deinit` from `close`). The behaviour lives in the implementations.

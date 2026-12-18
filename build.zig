@@ -6,15 +6,46 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const stress = b.option(bool, "stress", "Also run stress tests") orelse false;
 
+    // --- Library ---
+    const lib = b.addModule("relay", .{
+        .root_source_file = b.path("src/lib.zig"),
+        .target = target,
+        .optimize = optimize,
+        // macOS always links its system library, Linux only when asked.
+        .link_libc = true,
+    });
+
+    const gen_lib = b.addExecutable(.{
+        .name = "genLib",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/genLib.zig"),
+            .target = b.graph.host,
+        }),
+    });
+
+    const run_gen = b.addRunArtifact(gen_lib);
+    run_gen.setCwd(b.path("."));
+    // It reads a folder the build system does not know about, so a cached run could be out of date.
+    run_gen.has_side_effects = true;
+
+    const gen_step = b.step("gen", "Write src/lib.zig from the files in src/lib");
+    gen_step.dependOn(&run_gen.step);
+
+    const check_gen = b.addRunArtifact(gen_lib);
+    check_gen.addArg("--check");
+    check_gen.setCwd(b.path("."));
+    check_gen.has_side_effects = true;
+
     // --- Executable ---
     const exe = b.addExecutable(.{
         .name = "relay",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
+            .root_source_file = b.path("src/cli.zig"),
             .target = target,
             .optimize = optimize,
         }),
     });
+    exe.root_module.addImport("relay", lib);
     b.installArtifact(exe);
 
     // --- Run ---
@@ -31,7 +62,6 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/test.zig"),
             .target = target,
             .optimize = optimize,
-            // macOS always links its system library, Linux only when asked.
             .link_libc = true,
         }),
     });
@@ -44,6 +74,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_unit.step);
+    test_step.dependOn(&check_gen.step);
 
     // --- e2e tests ---
     const e2e_tests = b.addTest(.{

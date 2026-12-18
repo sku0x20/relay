@@ -1,12 +1,12 @@
 const testing = @import("std").testing;
 const platform = @import("../platform.zig").platform;
 
-const Event = @import("../../main/event/Event.zig").Event;
-const EventLoop = @import("../../main/event/EventLoop.zig");
-const EventQueue = @import("../../main/event/EventQueue.zig");
-const EventSource = @import("../../main/event/EventSource.zig");
-const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
-const implement = @import("../../main/polymorphism/implement.zig").implement;
+const Event = @import("../../lib/event/Event.zig");
+const EventLoop = @import("../../lib/event/EventLoop.zig");
+const EventQueue = @import("../../lib/event/EventQueue.zig");
+const EventSource = @import("../../lib/event/EventSource.zig");
+const RemoveCallback = @import("../../lib/event/RemoveCallback.zig");
+const implement = @import("../../lib/polymorphism/implement.zig").implement;
 
 const FakeQueue = struct {
     eventQueue: EventQueue = implement(FakeQueue, EventQueue),

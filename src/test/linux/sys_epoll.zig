@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/linux/sys.zig");
+const sys = @import("../../lib/linux/sys.zig");
 
 fn add(ep: c_int, fd: c_int, events: u32, data: u64) c_int {
     return sys.epoll_ctl(ep, sys.EPOLL.CTL_ADD, fd, &.{ .events = events, .data = data });

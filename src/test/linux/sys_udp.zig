@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/linux/sys.zig");
+const sys = @import("../../lib/linux/sys.zig");
 
 test "datagram received with sender address" {
     const receiver = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);

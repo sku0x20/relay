@@ -1,3 +1,21 @@
+# Using the library
+
+Add relay as a dependency, and its module to your program in `build.zig`:
+
+```zig
+const relay = b.dependency("relay", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("relay", relay.module("relay"));
+```
+
+Names follow the folders in `src/lib`, and nothing is hidden:
+
+```zig
+const relay = @import("relay");
+
+var queue = try relay.darwin.EventQueue.init(); // relay.linux.EventQueue on Linux
+var loop = relay.event.EventLoop.init(&queue);
+```
+
 # Event sources
 
 Anything the queue can listen to is an `EventSource`. Register it with `queue.register(&thing)`, and the loop calls its `onEvent` each time the kernel reports it.

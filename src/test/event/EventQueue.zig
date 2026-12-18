@@ -2,12 +2,12 @@ const testing = @import("std").testing;
 const platform = @import("../platform.zig").platform;
 const sys = platform.sys;
 
-const Event = @import("../../main/event/Event.zig").Event;
-const EventQueue = @import("../../main/event/EventQueue.zig");
-const EventSource = @import("../../main/event/EventSource.zig");
-const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
-const SocketAddress = @import("../../main/SocketAddress.zig");
-const implement = @import("../../main/polymorphism/implement.zig").implement;
+const Event = @import("../../lib/event/Event.zig");
+const EventQueue = @import("../../lib/event/EventQueue.zig");
+const EventSource = @import("../../lib/event/EventSource.zig");
+const RemoveCallback = @import("../../lib/event/RemoveCallback.zig");
+const SocketAddress = @import("../../lib/SocketAddress.zig");
+const implement = @import("../../lib/polymorphism/implement.zig").implement;
 
 const StubSource = struct {
     source: EventSource = implement(StubSource, EventSource),

@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/darwin/sys.zig");
+const sys = @import("../../lib/darwin/sys.zig");
 
 test "kqueue opens and closes" {
     const fd = sys.kqueue();

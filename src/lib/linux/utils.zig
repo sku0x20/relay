@@ -1,5 +1,5 @@
 const sys = @import("sys.zig");
-const Event = @import("../event/Event.zig").Event;
+const Event = @import("../event/Event.zig");
 
 pub inline fn toEvent(epollEvent: *const sys.EpollEvent) *const Event {
     return @ptrCast(epollEvent);

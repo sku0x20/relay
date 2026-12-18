@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/darwin/sys.zig");
+const sys = @import("../../lib/darwin/sys.zig");
 const stress = @import("build_options").stress;
 
 test "datagrams read one per recv" {

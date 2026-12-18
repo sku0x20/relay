@@ -1,5 +1,5 @@
 const testing = @import("std").testing;
-const implement = @import("../../main/polymorphism/implement.zig").implement;
+const implement = @import("../../lib/polymorphism/implement.zig").implement;
 
 const Shape = struct {
     vtable: *const VTable,

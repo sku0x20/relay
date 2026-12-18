@@ -5,7 +5,6 @@ const builtin = @import("builtin");
 comptime {
     _ = @import("event/EventLoop.zig");
     _ = @import("event/EventQueue.zig");
-    _ = @import("main.zig");
     _ = @import("polymorphism/downcast.zig");
     _ = @import("polymorphism/implement.zig");
     _ = @import("polymorphism/upcast.zig");

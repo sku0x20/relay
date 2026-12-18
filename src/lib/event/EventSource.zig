@@ -1,4 +1,4 @@
-const Event = @import("Event.zig").Event;
+const Event = @import("Event.zig");
 const EventQueue = @import("EventQueue.zig");
 const upcast = @import("../polymorphism/upcast.zig").upcast;
 

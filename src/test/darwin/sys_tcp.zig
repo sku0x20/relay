@@ -1,5 +1,5 @@
 const std = @import("std");
-const sys = @import("../../main/darwin/sys.zig");
+const sys = @import("../../lib/darwin/sys.zig");
 
 test "listener readable once client connects" {
     const listener = sys.socket(sys.AF.INET, sys.SOCK.STREAM, 0);

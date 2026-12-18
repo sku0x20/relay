@@ -4,8 +4,8 @@ const platform = @import("../platform.zig").platform;
 const sys = platform.sys;
 
 const UdpSocket = platform.UdpSocket;
-const Datagram = @import("../../main/udp/Datagram.zig");
-const SocketAddress = @import("../../main/SocketAddress.zig");
+const Datagram = @import("../../lib/udp/Datagram.zig");
+const SocketAddress = @import("../../lib/SocketAddress.zig");
 
 const localhost: SocketAddress = .{
     .addr = 0x7f000001,

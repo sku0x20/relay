@@ -1,6 +1,6 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
-const CommonEvent = @import("../event/Event.zig").Event;
+const CommonEvent = @import("../event/Event.zig");
 const EventSource = @import("../event/EventSource.zig");
 
 pub const Event = sys.EpollEvent;

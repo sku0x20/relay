@@ -1,6 +1,6 @@
 const sys = @import("sys.zig");
 const LinuxEventQueue = @import("EventQueue.zig");
-const Event = @import("../event/Event.zig").Event;
+const Event = @import("../event/Event.zig");
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
