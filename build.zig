@@ -88,6 +88,7 @@ pub fn build(b: *std.Build) void {
     const e2e_options = b.addOptions();
     e2e_options.addOptionPath("relay_exe", exe.getEmittedBin());
     e2e_tests.root_module.addOptions("build_options", e2e_options);
+    e2e_tests.root_module.addImport("relay", lib);
 
     const run_e2e = b.addRunArtifact(e2e_tests);
 
