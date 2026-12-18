@@ -43,7 +43,7 @@ test "no events when nothing ready" {
     defer queue.close() catch {};
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove.callback));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove));
 }
 
 test "one event per ready source" {
@@ -56,7 +56,7 @@ test "one event per ready source" {
     try trigger(queue.kq, 2, &second.source);
 
     var events: [3]Event = undefined;
-    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null, &noRemove.callback));
+    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null, &noRemove));
 
     // kqueue does not promise an order.
     const a = events[0].source();
@@ -71,7 +71,7 @@ test "wait returns after wake" {
     try queue.eventQueue.wake();
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove.callback));
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove));
 
     // The loop calls every event's source, so the wake's must be callable too.
     events[0].source().onEvent(&events[0]);
@@ -83,9 +83,9 @@ test "one wake ends one wait" {
     var events: [1]Event = undefined;
 
     try queue.eventQueue.wake();
-    _ = try queue.eventQueue.wait(&events, 1000, &noRemove.callback);
+    _ = try queue.eventQueue.wait(&events, 1000, &noRemove);
 
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove.callback));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 0, &noRemove));
 }
 
 test "wakes again after earlier wake" {
@@ -94,10 +94,10 @@ test "wakes again after earlier wake" {
     var events: [1]Event = undefined;
 
     try queue.eventQueue.wake();
-    _ = try queue.eventQueue.wait(&events, 1000, &noRemove.callback);
+    _ = try queue.eventQueue.wait(&events, 1000, &noRemove);
     try queue.eventQueue.wake();
 
-    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove.callback));
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove));
 }
 
 fn onAlarm(_: c_int) callconv(.c) void {}
@@ -113,7 +113,7 @@ test "no events when signal interrupts wait" {
     defer _ = sys.ualarm(0, 0);
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(0, try queue.eventQueue.wait(&events, null, &noRemove.callback));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, null, &noRemove));
 }
 
 const Recorder = struct {
@@ -132,7 +132,7 @@ test "unregister calls remove callback" {
     var stub: StubSource = .{};
 
     var events: [1]Event = undefined;
-    _ = try queue.eventQueue.wait(&events, 0, &recorder.removeCallback);
+    _ = try queue.eventQueue.wait(&events, 0, &recorder);
     queue.eventQueue.unregister(&stub);
 
     try testing.expectEqual(&stub.source, recorder.removed);

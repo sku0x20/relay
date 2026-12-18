@@ -16,6 +16,12 @@ test "field of that type found" {
     try testing.expectEqual(&holder.second, upcast(Second, &holder));
 }
 
+test "works with const pointer" {
+    const holder: Holder = .{};
+
+    try testing.expectEqual(&holder.first, upcast(First, &holder));
+}
+
 test "interface returned as is" {
     var first: First = .{};
 

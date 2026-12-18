@@ -101,7 +101,7 @@ pub fn onEvent(self: *DarwinUdpSocket, event: *const Event) void {
 
     // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
     // because the kernel reports the socket again until its datagrams are read.
-    self.udpCallback.?.onReadable(&self.udpSocket);
+    self.udpCallback.?.onReadable(self);
 }
 
 fn udpCheck(rc: anytype) UdpSocket.Error!void {

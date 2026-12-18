@@ -18,9 +18,10 @@ pub const VTable = struct {
 
 /// Returns how many `events` were filled. A null timeout waits forever, 0 does not wait.
 /// A signal can end the wait early, with 0 events.
-/// The queue keeps `removeCallback` for `unregister` to call, so it must stay valid as long as the queue is used.
-pub fn wait(self: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) Error!usize {
-    return self.vtable.wait(self, events, timeoutMs, removeCallback);
+/// `removeCallback` is a pointer to a `RemoveCallback`, or to a struct that implements it.
+/// The queue keeps it for `unregister` to call, so it must stay valid as long as the queue is used.
+pub fn wait(self: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: anytype) Error!usize {
+    return self.vtable.wait(self, events, timeoutMs, upcast(RemoveCallback, removeCallback));
 }
 
 /// Makes a sleeping `wait` return, or the next one if none is sleeping. Safe to call from another thread.

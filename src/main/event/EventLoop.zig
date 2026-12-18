@@ -27,7 +27,7 @@ pub fn stop(self: *EventLoop) EventQueue.Error!void {
 /// Waits once and calls the callback of every ready event. A null timeout waits forever, 0 does not wait.
 pub fn runOnce(self: *EventLoop, timeoutMs: ?u32) EventQueue.Error!void {
     var events: [64]Event = undefined;
-    const n = try self.queue.wait(&events, timeoutMs, &self.removeCallback);
+    const n = try self.queue.wait(&events, timeoutMs, self);
     self.batch = events[0..n];
     while (self.batch.len > 0) {
         const event = &self.batch[0];

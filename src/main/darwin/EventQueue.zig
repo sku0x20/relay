@@ -59,11 +59,11 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
 }
 
 pub fn register(self: *DarwinEventQueue, source: *EventSource) EventQueue.Error!void {
-    try source.add(&self.eventQueue);
+    try source.add(self);
 }
 
 pub fn unregister(self: *DarwinEventQueue, source: *EventSource) void {
-    source.remove(&self.eventQueue);
+    source.remove(self);
     // Null until the first `wait`, when there are no events to remove yet.
     const removeCallback = self.removeCallback orelse return;
     removeCallback.onRemove(source);

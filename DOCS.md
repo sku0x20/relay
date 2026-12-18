@@ -38,6 +38,8 @@ const Pipe = struct {
 try queue.register(&pipe);
 ```
 
+`udata` must be `&self.source`, not `self`. Interface functions accept both, but `udata` takes any pointer without converting it, so `self` compiles and then breaks when the first event arrives.
+
 If `udata` is missing, the loop panics on the first event in Debug and ReleaseSafe builds. ReleaseFast and ReleaseSmall do not check, so anything can happen there.
 
 If there is nothing to do for an event, still give it a source, with an `onEvent` that does nothing. The queue does this itself: `wake` only has to end the wait, so its event has a source that does nothing.

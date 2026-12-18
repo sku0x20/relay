@@ -1,5 +1,6 @@
 const Event = @import("Event.zig").Event;
 const EventQueue = @import("EventQueue.zig");
+const upcast = @import("../polymorphism/upcast.zig").upcast;
 
 const EventSource = @This();
 
@@ -15,13 +16,15 @@ pub const VTable = struct {
 /// because the queue does not know what kind of source it is.
 /// It must also give the kernel a pointer to itself (`udata` on macOS), because the loop calls the source
 /// of every event without checking that there is one.
-pub fn add(self: *EventSource, queue: *EventQueue) EventQueue.Error!void {
-    return self.vtable.add(self, queue);
+/// `queue` is a pointer to an `EventQueue`, or to a struct that implements it.
+pub fn add(self: *EventSource, queue: anytype) EventQueue.Error!void {
+    return self.vtable.add(self, upcast(EventQueue, queue));
 }
 
 /// Only the queue calls this, from `unregister`. The source tells the kernel to stop reporting it.
-pub fn remove(self: *EventSource, queue: *EventQueue) void {
-    self.vtable.remove(self, queue);
+/// Takes the same pointers as `add`.
+pub fn remove(self: *EventSource, queue: anytype) void {
+    self.vtable.remove(self, upcast(EventQueue, queue));
 }
 
 pub fn onEvent(self: *EventSource, event: *const Event) void {

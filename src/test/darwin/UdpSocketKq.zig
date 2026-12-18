@@ -66,7 +66,7 @@ test "no events after unregister" {
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
 
     var events: [1]Event = undefined;
-    try testing.expectEqual(0, try queue.wait(&events, 100, &loop.removeCallback));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 100, &loop));
 }
 
 // Each one closes the other, because kqueue does not promise which is called first.
@@ -114,7 +114,7 @@ test "no onReadable after close" {
 fn waitReady(queue: *DarwinEventQueue, loop: *EventLoop, count: usize) !void {
     var events: [4]Event = undefined;
     for (0..100) |_| {
-        if (try queue.wait(&events, 0, &loop.removeCallback) == count) return;
+        if (try queue.eventQueue.wait(&events, 0, loop) == count) return;
         try testing.io.sleep(.fromMilliseconds(1), .awake);
     }
     return error.Timeout;
