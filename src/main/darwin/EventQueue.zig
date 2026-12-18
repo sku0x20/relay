@@ -17,7 +17,13 @@ const vtable = implement(DarwinEventQueue, "eventQueue");
 
 // The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
 // All queues share this one, because it uses no data from the queue.
-var wakeCallback: EventCallback = .{ .vtable = &.{ .onEvent = ignore } };
+const Waker = struct {
+    callback: EventCallback = .{ .vtable = &implement(Waker, "callback") },
+
+    pub fn onEvent(_: *Waker, _: *const Event) void {}
+};
+
+var waker: Waker = .{};
 
 pub fn init() !DarwinEventQueue {
     const kq = sys.kqueue();
@@ -55,7 +61,7 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
         .flags = sys.EV.ADD | sys.EV.CLEAR,
         .fflags = sys.USER.TRIGGER,
         .data = 0,
-        .udata = &wakeCallback,
+        .udata = &waker.callback,
     }};
     if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
 }
@@ -74,5 +80,3 @@ pub fn unregister(self: *DarwinEventQueue, source: *EventSource) void {
 pub fn close(self: *DarwinEventQueue) !void {
     if (sys.close(self.kq) == -1) return error.Unexpected;
 }
-
-fn ignore(_: *EventCallback, _: *const Event) void {}
