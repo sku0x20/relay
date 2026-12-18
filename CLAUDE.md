@@ -29,7 +29,7 @@
 - Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
 - Interfaces have no logic: each function only forwards to its own vtable entry, even when it could be built from another one (`deinit` from `close`). The behaviour lives in the implementations.
 - Every interface is a vtable filled by `implement`, even with a single function (`UdpCallback`). Implementations are plain `pub` methods that take `self`. Only a stub with no struct around it (`wakeCallback`) fills its vtable by hand.
-- Don't write `@fieldParentPtr` outside `implement.zig`. The one exception is `DarwinEventQueue.from`: `implement` only finds the struct when a call goes through the vtable, but macOS sockets need `kq` from an `*EventQueue`, and `kq` cannot be on the common interface.
+- Don't write `@fieldParentPtr` outside `downcast.zig`. Use `implement` for calls that go through a vtable, and `downcast` where platform code needs its own type back from a common interface: macOS sockets need `kq` from an `*EventQueue`, and `kq` cannot be on the common interface. Nothing checks a downcast, so wrap it in one function per type, such as `DarwinEventQueue.from`.
 
 ## Tests
 

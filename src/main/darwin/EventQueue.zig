@@ -3,6 +3,7 @@ const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
+const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const RemoveCallback = @import("../event/RemoveCallback.zig");
 
@@ -27,7 +28,7 @@ pub fn init() !DarwinEventQueue {
 /// Gets the macOS queue that `eventQueue` is a field of. Nothing checks that it really is one,
 /// but macOS sockets are only ever used with a macOS queue.
 pub fn from(eventQueue: *EventQueue) *DarwinEventQueue {
-    return @fieldParentPtr("eventQueue", eventQueue);
+    return downcast(DarwinEventQueue, "eventQueue", eventQueue);
 }
 
 /// If a signal interrupts kevent, this returns 0 events instead of an error, so that the loop keeps running.
