@@ -8,7 +8,7 @@ const Datagram = @import("../../main/udp/Datagram.zig");
 const UdpSocket = @import("../../main/udp/UdpSocket.zig");
 const UdpCallback = @import("../../main/udp/UdpCallback.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
-const implement = @import("../../main/implement.zig").implement;
+const implement = @import("../../main/polymorphism/implement.zig").implement;
 
 const localhost: SocketAddress = .{
     .addr = 0x7f000001,

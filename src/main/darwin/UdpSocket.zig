@@ -7,7 +7,7 @@ const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
-const implement = @import("../implement.zig").implement;
+const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
 
 const DarwinUdpSocket = @This();

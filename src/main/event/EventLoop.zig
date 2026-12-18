@@ -2,7 +2,7 @@ const Event = @import("Event.zig").Event;
 const EventCallback = @import("Event.zig").EventCallback;
 const EventQueue = @import("EventQueue.zig");
 const RemoveCallback = @import("RemoveCallback.zig");
-const implement = @import("../implement.zig").implement;
+const implement = @import("../polymorphism/implement.zig").implement;
 
 const EventLoop = @This();
 

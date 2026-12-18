@@ -3,7 +3,7 @@ const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
-const implement = @import("../implement.zig").implement;
+const implement = @import("../polymorphism/implement.zig").implement;
 const RemoveCallback = @import("../event/RemoveCallback.zig");
 
 const DarwinEventQueue = @This();

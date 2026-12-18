@@ -7,7 +7,7 @@ const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
 const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
-const implement = @import("../../main/implement.zig").implement;
+const implement = @import("../../main/polymorphism/implement.zig").implement;
 
 const FakeQueue = struct {
     eventQueue: EventQueue = .{ .vtable = &implement(FakeQueue, "eventQueue") },
