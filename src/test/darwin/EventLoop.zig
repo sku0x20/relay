@@ -56,7 +56,7 @@ test "each ready source called once" {
     var first: Counter = .{};
     var second: Counter = .{};
     var queue: FakeQueue = .{ .ready = &.{ &first.source, &second.source } };
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     try loop.runOnce(0);
 
@@ -81,7 +81,7 @@ const Stopper = struct {
 test "runs until stopped" {
     var stopper: Stopper = .{};
     var queue: FakeQueue = .{ .ready = &.{&stopper.source} };
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
     stopper.loop = &loop;
 
     try loop.run();
@@ -91,7 +91,7 @@ test "runs until stopped" {
 
 test "stop wakes queue" {
     var queue: FakeQueue = .{ .ready = &.{} };
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     try loop.stop();
 
@@ -101,7 +101,7 @@ test "stop wakes queue" {
 test "nothing handled when already stopped" {
     var counter: Counter = .{};
     var queue: FakeQueue = .{ .ready = &.{&counter.source} };
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     try loop.stop();
     try loop.run();
@@ -128,7 +128,7 @@ test "only unregistered source skipped" {
     var remover: Remover = .{ .target = &removed.source };
     var queue: FakeQueue = .{ .ready = &.{ &remover.source, &removed.source, &kept.source, &removed.source } };
     remover.queue = &queue.eventQueue;
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     try loop.runOnce(0);
 

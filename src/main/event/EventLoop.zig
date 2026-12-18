@@ -3,6 +3,7 @@ const EventSource = @import("EventSource.zig");
 const EventQueue = @import("EventQueue.zig");
 const RemoveCallback = @import("RemoveCallback.zig");
 const implement = @import("../polymorphism/implement.zig").implement;
+const upcast = @import("../polymorphism/upcast.zig").upcast;
 
 const EventLoop = @This();
 
@@ -11,6 +12,12 @@ stopped: bool = false,
 removeCallback: RemoveCallback = implement(EventLoop, RemoveCallback),
 // Events from the last `wait` that have not been handled yet.
 batch: []Event = &.{},
+
+/// `queue` is a pointer to an `EventQueue`, or to a struct that implements it.
+/// The queue keeps a pointer to the loop from the first wait on, so the loop may not move after that.
+pub fn init(queue: anytype) EventLoop {
+    return .{ .queue = upcast(EventQueue, queue) };
+}
 
 /// Runs until `stop` is called. A stopped loop stays stopped: running it again returns at once.
 pub fn run(self: *EventLoop) EventQueue.Error!void {

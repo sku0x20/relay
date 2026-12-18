@@ -30,7 +30,7 @@ const Receiver = struct {
 test "datagram received in onReadable" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     var sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
@@ -52,7 +52,7 @@ test "datagram received in onReadable" {
 test "no events after unregister" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     var sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
@@ -84,7 +84,7 @@ const Closer = struct {
 test "no onReadable after close" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
+    var loop = EventLoop.init(&queue);
 
     var sender = try DarwinUdpSocket.init(localhost);
     defer sender.deinit();
