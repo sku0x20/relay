@@ -20,6 +20,7 @@ udpCallback: ?*UdpCallback = null,
 queue: ?*EventQueue = null,
 
 pub fn init(socketAddress: SocketAddress) !LinuxUdpSocket {
+    // Linux can open a socket as nonblocking in one call. macOS needs fcntl for it.
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM | sys.SOCK.NONBLOCK, 0);
     try check(socket);
     errdefer _ = sys.close(socket);

@@ -25,7 +25,6 @@ pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     try check(socket);
     errdefer _ = sys.close(socket);
 
-    // macOS cannot open a socket as nonblocking, unlike Linux with SOCK_NONBLOCK.
     const flags = sys.fcntl(socket, sys.F.GETFL);
     try check(flags);
     try check(sys.fcntl(socket, sys.F.SETFL, flags | sys.O.NONBLOCK));
