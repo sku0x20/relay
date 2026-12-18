@@ -3,6 +3,8 @@ const relay = @import("relay");
 const platform = @import("platform.zig").platform;
 const Echo = @import("Echo.zig");
 const EventLoop = relay.event.EventLoop;
+const EventQueue = platform.EventQueue;
+const UdpSocket = platform.UdpSocket;
 
 const loopback = 0x7f000001;
 
@@ -11,11 +13,11 @@ pub fn run(init: std.process.Init) !void {
     if (args.len != 2) std.process.fatal("usage: relay <port>", .{});
     const port = std.fmt.parseInt(u16, args[1], 10) catch std.process.fatal("not a port: {s}", .{args[1]});
 
-    var queue = try platform.EventQueue.init();
+    var queue = try EventQueue.init();
     defer queue.close() catch {};
     var loop = EventLoop.init(&queue);
 
-    var socket = platform.UdpSocket.init(.{ .addr = loopback, .port = port }) catch |err| switch (err) {
+    var socket = UdpSocket.init(.{ .addr = loopback, .port = port }) catch |err| switch (err) {
         error.AddrInUse => std.process.fatal("port {d} is already in use", .{port}),
         else => return err,
     };

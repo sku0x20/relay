@@ -4,6 +4,7 @@ const relay = @import("relay");
 const relay_exe = @import("build_options").relay_exe;
 const platform = @import("../cli/platform.zig").platform;
 const Datagram = relay.udp.Datagram;
+const UdpSocket = platform.UdpSocket;
 
 const loopback = 0x7f000001;
 
@@ -14,7 +15,7 @@ test "datagram sent back to sender" {
     });
     defer server.kill(testing.io);
 
-    var client = try platform.UdpSocket.init(.{ .addr = loopback, .port = 0 });
+    var client = try UdpSocket.init(.{ .addr = loopback, .port = 0 });
     defer client.deinit();
     var payload = "hi".*;
     const port = try readPort(server);
@@ -52,7 +53,7 @@ fn readPort(server: std.process.Child) !u16 {
     return port;
 }
 
-fn recvWait(socket: *const platform.UdpSocket, datagram: *Datagram) !void {
+fn recvWait(socket: *const UdpSocket, datagram: *Datagram) !void {
     for (0..1000) |_| {
         if (socket.recv(datagram)) |_| return else |err| if (err != error.Again) return err;
         try testing.io.sleep(.fromMilliseconds(1), .awake);
