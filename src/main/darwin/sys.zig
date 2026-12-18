@@ -144,6 +144,7 @@ pub const E = enum(c_int) {
     PIPE = 32,
     AGAIN = 35,
     ADDRINUSE = 48,
+    NOBUFS = 55,
     _,
 };
 

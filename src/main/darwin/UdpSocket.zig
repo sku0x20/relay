@@ -48,6 +48,8 @@ pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
 /// It is not queued or retried; the caller decides whether to drop or retry.
 /// UDP is lossy anyway, so dropping is usually fine, and a queue here would
 /// need memory limits and write-ready events for a case that rarely happens.
+/// To retry, wait a little first: macOS reports a UDP socket as writable all the time,
+/// so waiting for that would retry at once, again and again.
 pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
     if (datagram.len > datagram.data.len) unreachable;
     const addr = toSockaddr(datagram.peer);
@@ -107,6 +109,8 @@ pub fn onEvent(self: *DarwinUdpSocket, event: *const Event) void {
 fn udpCheck(rc: anytype) UdpSocket.Error!void {
     check(rc) catch |err| return switch (err) {
         error.Again => error.Again,
+        // The network interface's queue is full. The socket is fine, so it must not look broken.
+        error.NoBufs => error.Again,
         else => error.Unexpected,
     };
 }
@@ -143,6 +147,7 @@ fn check(rc: anytype) !void {
         .PIPE => error.Pipe,
         .AGAIN => error.Again,
         .ADDRINUSE => error.AddrInUse,
+        .NOBUFS => error.NoBufs,
         _ => error.Unexpected,
     };
 }
