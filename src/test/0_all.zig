@@ -9,5 +9,11 @@ comptime {
     _ = @import("polymorphism/upcast.zig");
     if (builtin.os.tag.isDarwin()) {
         _ = @import("darwin/0_all.zig");
+
+        // Shared by all platforms, but only macOS has the implementations so far.
+        _ = @import("event/EventLoop.zig");
+        _ = @import("event/EventQueue.zig");
+        _ = @import("udp/UdpSocket.zig");
+        _ = @import("udp/UdpSocketQueue.zig");
     }
 }

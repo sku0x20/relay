@@ -1,5 +1,5 @@
 const testing = @import("std").testing;
-const utils = @import("../../main/darwin/utils.zig");
+const platform = @import("../platform.zig").platform;
 
 const Event = @import("../../main/event/Event.zig").Event;
 const EventLoop = @import("../../main/event/EventLoop.zig");
@@ -17,14 +17,7 @@ const FakeQueue = struct {
     pub fn wait(self: *FakeQueue, events: []Event, _: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
         self.removeCallback = removeCallback;
         for (self.ready, events[0..self.ready.len]) |source, *event| {
-            event.* = utils.toEvent(&.{
-                .ident = 0,
-                .filter = 0,
-                .flags = 0,
-                .fflags = 0,
-                .data = 0,
-                .udata = source,
-            }).*;
+            event.* = platform.eventOf(source);
         }
         return self.ready.len;
     }

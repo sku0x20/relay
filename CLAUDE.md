@@ -39,7 +39,7 @@
 - Test what a caller can observe, not how it is done: `recv` returning `error.Again`, not the `O_NONBLOCK` flag.
 - No two tests cover the same behaviour. Before adding one, check for an existing test to extend or replace.
 - Stress tests and benchmarks are skipped unless run with `zig build test -Dstress`: start them with `if (!stress) return error.SkipZigTest;`, where `stress` comes from `build_options`.
-- `src/test/darwin/sys_*.zig` call `sys.zig` directly and record kernel behaviour. Keep them raw: don't port, move or delete them. Abstractions get their own test files.
+- `src/test/darwin/sys_*.zig` call `sys.zig` directly and record kernel behaviour. Keep them raw: don't port, move or delete them. Abstractions get their own test files, shared by all platforms (`src/test/event`, `src/test/udp`). Shared tests get the implementations from `src/test/platform.zig` and never import a platform's folder.
 
 ## sys.zig
 

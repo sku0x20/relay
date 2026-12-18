@@ -1,8 +1,9 @@
 const std = @import("std");
 const testing = std.testing;
-const sys = @import("../../main/darwin/sys.zig");
+const platform = @import("../platform.zig").platform;
+const sys = platform.sys;
 
-const UdpSocket = @import("../../main/darwin/UdpSocket.zig");
+const UdpSocket = platform.UdpSocket;
 const Datagram = @import("../../main/udp/Datagram.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
 

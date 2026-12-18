@@ -1,11 +1,12 @@
 const testing = @import("std").testing;
-const sys = @import("../../main/darwin/sys.zig");
+const platform = @import("../platform.zig").platform;
+const sys = platform.sys;
 
-const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
 const Event = @import("../../main/event/Event.zig").Event;
 const EventQueue = @import("../../main/event/EventQueue.zig");
 const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
+const SocketAddress = @import("../../main/SocketAddress.zig");
 const implement = @import("../../main/polymorphism/implement.zig").implement;
 
 const StubSource = struct {
@@ -24,22 +25,8 @@ const StubRemover = struct {
 
 var noRemove: StubRemover = .{};
 
-fn trigger(kq: i32, ident: usize, source: *EventSource) !void {
-    var change = [_]sys.Kevent{.{
-        .ident = ident,
-        .filter = sys.USER.FILTER,
-        .flags = sys.EV.ADD,
-        .fflags = 0,
-        .data = 0,
-        .udata = source,
-    }};
-    try testing.expectEqual(0, sys.kevent(kq, &change, change.len, null, 0, null));
-    change[0].fflags = sys.USER.TRIGGER;
-    try testing.expectEqual(0, sys.kevent(kq, &change, change.len, null, 0, null));
-}
-
 test "no events when nothing ready" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
 
     var events: [1]Event = undefined;
@@ -47,25 +34,38 @@ test "no events when nothing ready" {
 }
 
 test "one event per ready source" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
 
-    var first: StubSource = .{};
-    var second: StubSource = .{};
-    try trigger(queue.kq, 1, &first.source);
-    try trigger(queue.kq, 2, &second.source);
+    const localhost: SocketAddress = .{ .addr = 0x7f000001, .port = 0 };
+    var sender = try platform.UdpSocket.init(localhost);
+    defer sender.deinit();
+    var first = try platform.UdpSocket.init(localhost);
+    defer first.deinit();
+    var second = try platform.UdpSocket.init(localhost);
+    defer second.deinit();
+    try queue.eventQueue.register(&first);
+    try queue.eventQueue.register(&second);
+
+    var payload = "hi".*;
+    try sender.send(&.{ .data = &payload, .len = payload.len, .peer = first.address });
+    try sender.send(&.{ .data = &payload, .len = payload.len, .peer = second.address });
 
     var events: [3]Event = undefined;
-    try testing.expectEqual(2, try queue.eventQueue.wait(&events, null, &noRemove));
+    // Datagrams arrive after `send` returns, so the first waits can see fewer than both.
+    for (0..100) |_| {
+        if (try queue.eventQueue.wait(&events, 0, &noRemove) == 2) break;
+        try testing.io.sleep(.fromMilliseconds(1), .awake);
+    } else return error.Timeout;
 
-    // kqueue does not promise an order.
+    // The kernel does not promise an order.
     const a = events[0].source();
     const b = events[1].source();
     try testing.expect((a == &first.source and b == &second.source) or (a == &second.source and b == &first.source));
 }
 
 test "wait returns after wake" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
 
     try queue.eventQueue.wake();
@@ -78,7 +78,7 @@ test "wait returns after wake" {
 }
 
 test "one wake ends one wait" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var events: [1]Event = undefined;
 
@@ -89,7 +89,7 @@ test "one wake ends one wait" {
 }
 
 test "wakes again after earlier wake" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var events: [1]Event = undefined;
 
@@ -103,7 +103,7 @@ test "wakes again after earlier wake" {
 fn onAlarm(_: c_int) callconv(.c) void {}
 
 test "no events when signal interrupts wait" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
 
     _ = sys.signal(sys.SIG.ALRM, onAlarm);
@@ -126,7 +126,7 @@ const Recorder = struct {
 };
 
 test "unregister calls remove callback" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var recorder: Recorder = .{};
     var stub: StubSource = .{};

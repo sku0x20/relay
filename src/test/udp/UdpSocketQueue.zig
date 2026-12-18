@@ -1,7 +1,6 @@
 const testing = @import("std").testing;
+const platform = @import("../platform.zig").platform;
 
-const DarwinEventQueue = @import("../../main/darwin/EventQueue.zig");
-const DarwinUdpSocket = @import("../../main/darwin/UdpSocket.zig");
 const Event = @import("../../main/event/Event.zig").Event;
 const EventLoop = @import("../../main/event/EventLoop.zig");
 const Datagram = @import("../../main/udp/Datagram.zig");
@@ -28,13 +27,13 @@ const Receiver = struct {
 };
 
 test "datagram received in onReadable" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var loop = EventLoop.init(&queue);
 
-    var sender = try DarwinUdpSocket.init(localhost);
+    var sender = try platform.UdpSocket.init(localhost);
     defer sender.deinit();
-    var socket = try DarwinUdpSocket.init(localhost);
+    var socket = try platform.UdpSocket.init(localhost);
     defer socket.deinit();
 
     var receiver: Receiver = .{};
@@ -50,13 +49,13 @@ test "datagram received in onReadable" {
 }
 
 test "no events after unregister" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var loop = EventLoop.init(&queue);
 
-    var sender = try DarwinUdpSocket.init(localhost);
+    var sender = try platform.UdpSocket.init(localhost);
     defer sender.deinit();
-    var socket = try DarwinUdpSocket.init(localhost);
+    var socket = try platform.UdpSocket.init(localhost);
     defer socket.deinit();
 
     try queue.eventQueue.register(&socket);
@@ -69,7 +68,7 @@ test "no events after unregister" {
     try testing.expectEqual(0, try queue.eventQueue.wait(&events, 100, &loop));
 }
 
-// Each one closes the other, because kqueue does not promise which is called first.
+// Each one closes the other, because the kernel does not promise which is called first.
 const Closer = struct {
     callback: UdpCallback = implement(Closer, UdpCallback),
     other: *UdpSocket,
@@ -82,15 +81,15 @@ const Closer = struct {
 };
 
 test "no onReadable after close" {
-    var queue = try DarwinEventQueue.init();
+    var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
     var loop = EventLoop.init(&queue);
 
-    var sender = try DarwinUdpSocket.init(localhost);
+    var sender = try platform.UdpSocket.init(localhost);
     defer sender.deinit();
-    var first = try DarwinUdpSocket.init(localhost);
+    var first = try platform.UdpSocket.init(localhost);
     defer first.deinit();
-    var second = try DarwinUdpSocket.init(localhost);
+    var second = try platform.UdpSocket.init(localhost);
     defer second.deinit();
 
     var firstCloser: Closer = .{ .other = &second.udpSocket };
@@ -111,7 +110,7 @@ test "no onReadable after close" {
 }
 
 // Both sockets must be readable before the loop runs, so that their events are in the same batch.
-fn waitReady(queue: *DarwinEventQueue, loop: *EventLoop, count: usize) !void {
+fn waitReady(queue: *platform.EventQueue, loop: *EventLoop, count: usize) !void {
     var events: [4]Event = undefined;
     for (0..100) |_| {
         if (try queue.eventQueue.wait(&events, 0, loop) == count) return;
