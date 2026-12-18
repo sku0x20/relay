@@ -7,6 +7,9 @@ comptime {
     _ = @import("polymorphism/downcast.zig");
     _ = @import("polymorphism/implement.zig");
     _ = @import("polymorphism/upcast.zig");
+    if (builtin.os.tag == .linux) {
+        _ = @import("linux/0_all.zig");
+    }
     if (builtin.os.tag.isDarwin()) {
         _ = @import("darwin/0_all.zig");
 

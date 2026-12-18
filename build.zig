@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/test.zig"),
             .target = target,
             .optimize = optimize,
+            // macOS always links its system library, Linux only when asked.
+            .link_libc = true,
         }),
     });
 
