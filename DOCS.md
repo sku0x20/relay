@@ -1,3 +1,49 @@
+# Event sources
+
+Anything the queue can listen to is an `EventSource`. Register it with `queue.register(&thing.source)`, and the loop calls its `onEvent` each time the kernel reports it.
+
+**Every event must have a source.** The loop calls `event.source().onEvent(event)` without checking, so the source has to give the kernel a pointer to itself in `add`. On macOS that is `udata`:
+
+```zig
+const Pipe = struct {
+    fd: i32,
+    source: EventSource = implement(Pipe, EventSource),
+
+    pub fn add(self: *Pipe, queue: *EventQueue) EventQueue.Error!void {
+        try self.change(queue, sys.EV.ADD);
+    }
+
+    pub fn remove(self: *Pipe, queue: *EventQueue) void {
+        self.change(queue, sys.EV.DELETE) catch {};
+    }
+
+    pub fn onEvent(self: *Pipe, event: *const Event) void {
+        // Read from self.fd.
+    }
+
+    fn change(self: *Pipe, queue: *EventQueue, flags: u16) EventQueue.Error!void {
+        const changes = [_]sys.Kevent{.{
+            .ident = @intCast(self.fd),
+            .filter = sys.READ.FILTER,
+            .flags = flags,
+            .fflags = 0,
+            .data = 0,
+            .udata = &self.source, // Required: this is how the loop finds the source.
+        }};
+        const kq = DarwinEventQueue.from(queue).kq;
+        if (sys.kevent(kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
+    }
+};
+
+try queue.register(&pipe.source);
+```
+
+If `udata` is missing, the loop panics on the first event in Debug and ReleaseSafe builds. ReleaseFast and ReleaseSmall do not check, so anything can happen there.
+
+If there is nothing to do for an event, still give it a source, with an `onEvent` that does nothing. The queue does this itself: `wake` only has to end the wait, so its event has a source that does nothing.
+
+The kernel keeps the pointer, so a source may not move or be freed until it is unregistered.
+
 # Closing a socket
 
 `close` can be called from any thread. Once it returns, the loop no longer uses the socket, so it can be freed.

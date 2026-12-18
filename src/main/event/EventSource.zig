@@ -13,6 +13,8 @@ pub const VTable = struct {
 
 /// Only the queue calls this, from `register`. The source tells the kernel which events it wants,
 /// because the queue does not know what kind of source it is.
+/// It must also give the kernel a pointer to itself (`udata` on macOS), because the loop calls the source
+/// of every event without checking that there is one.
 pub fn add(self: *EventSource, queue: *EventQueue) EventQueue.Error!void {
     return self.vtable.add(self, queue);
 }
