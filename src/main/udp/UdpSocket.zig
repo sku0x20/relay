@@ -23,10 +23,22 @@ pub fn setReadCallback(self: *UdpSocket, callback: anytype) void {
     self.vtable.setReadCallback(self, upcast(UdpCallback, callback));
 }
 
+// TODO: let `send` take an onWritable callback, called once when there is room again after `error.Again`.
+// Constant writers can get a persistent onWritable as well.
+
+/// Nonblocking: `error.Again` means the kernel had no room and the datagram was not sent.
+/// It is not queued or retried; the caller decides whether to drop or retry.
+/// UDP is lossy anyway, so dropping is usually fine, and a queue here would
+/// need memory limits and write-ready events for a case that rarely happens.
 pub fn send(self: *UdpSocket, datagram: *const Datagram) Error!void {
     return self.vtable.send(self, datagram);
 }
 
+/// Nonblocking: `error.Again` means no datagram is queued yet; wait until readable and retry.
+/// Fills `datagram.data` and sets `len` and `peer`. `data` itself is left as is, so the
+/// same Datagram can be reused. A datagram longer than `data` is silently truncated:
+/// the rest is discarded, and the next `recv` returns the next datagram. `len == data.len`
+/// does not tell truncation from an exact fit; that needs `recvmsg` and `MSG_TRUNC` in `msg_flags`.
 pub fn recv(self: *UdpSocket, datagram: *Datagram) Error!void {
     return self.vtable.recv(self, datagram);
 }

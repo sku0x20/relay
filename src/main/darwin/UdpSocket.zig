@@ -41,14 +41,7 @@ pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     };
 }
 
-// TODO: let `send` take an onWritable callback, called once when there is room again after `error.Again`.
-// Constant writers can get a persistent onWritable as well.
-
-/// Nonblocking: `error.Again` means the kernel had no room and the datagram was not sent.
-/// It is not queued or retried; the caller decides whether to drop or retry.
-/// UDP is lossy anyway, so dropping is usually fine, and a queue here would
-/// need memory limits and write-ready events for a case that rarely happens.
-/// To retry, wait a little first: macOS reports a UDP socket as writable all the time,
+/// To retry after `error.Again`, wait a little first: macOS reports a UDP socket as writable all the time,
 /// so waiting for that would retry at once, again and again.
 pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
     if (datagram.len > datagram.data.len) unreachable;
@@ -56,11 +49,6 @@ pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) UdpSocket.E
     try udpCheck(sys.sendto(self.socket, datagram.data.ptr, datagram.len, 0, &addr, @sizeOf(sys.SockaddrIn)));
 }
 
-/// Nonblocking: `error.Again` means no datagram is queued yet; wait until readable and retry.
-/// Fills `datagram.data` and sets `len` and `peer`. `data` itself is left as is, so the
-/// same Datagram can be reused. A datagram longer than `data` is silently truncated:
-/// the rest is discarded, and the next `recv` returns the next datagram. `len == data.len`
-/// does not tell truncation from an exact fit; that needs `recvmsg` and `MSG_TRUNC` in `msg_flags`.
 pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) UdpSocket.Error!void {
     var addr: sys.SockaddrIn = undefined;
     var len: u32 = @sizeOf(sys.SockaddrIn);
