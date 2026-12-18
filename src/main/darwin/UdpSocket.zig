@@ -7,6 +7,7 @@ const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
+const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
 
@@ -90,7 +91,9 @@ fn changeRead(self: *DarwinUdpSocket, queue: *EventQueue, flags: u16) !void {
         .data = 0,
         .udata = &self.source,
     }};
-    try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
+    // Safe, because macOS sockets are only ever used with a macOS queue.
+    const kq = downcast(DarwinEventQueue, queue).kq;
+    try check(sys.kevent(kq, &changes, changes.len, null, 0, null));
 }
 
 pub fn onEvent(self: *DarwinUdpSocket, event: *const Event) void {

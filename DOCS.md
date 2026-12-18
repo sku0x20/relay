@@ -30,7 +30,7 @@ const Pipe = struct {
             .data = 0,
             .udata = &self.source, // Required: this is how the loop finds the source.
         }};
-        const kq = DarwinEventQueue.from(queue).kq;
+        const kq = downcast(DarwinEventQueue, queue).kq;
         if (sys.kevent(kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
     }
 };
