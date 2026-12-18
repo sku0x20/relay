@@ -3,6 +3,7 @@ const Event = @import("../event/Event.zig").Event;
 const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
+const implement = @import("../implement.zig").implement;
 const RemoveCallback = @import("../event/RemoveCallback.zig");
 
 const DarwinEventQueue = @This();
@@ -11,12 +12,7 @@ kq: i32,
 eventQueue: EventQueue = .{ .vtable = &vtable },
 removeCallback: ?*RemoveCallback = null,
 
-const vtable: EventQueue.VTable = .{
-    .wait = queueWait,
-    .wake = queueWake,
-    .register = queueRegister,
-    .unregister = queueUnregister,
-};
+const vtable = implement(DarwinEventQueue, "eventQueue");
 
 // The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
 // All queues share this one, because it uses no data from the queue.
@@ -76,22 +72,6 @@ pub fn unregister(self: *DarwinEventQueue, source: *EventSource) void {
 
 pub fn close(self: *DarwinEventQueue) !void {
     if (sys.close(self.kq) == -1) return error.Unexpected;
-}
-
-fn queueWait(eventQueue: *EventQueue, events: []Event, timeoutMs: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
-    return from(eventQueue).wait(events, timeoutMs, removeCallback);
-}
-
-fn queueWake(eventQueue: *EventQueue) EventQueue.Error!void {
-    return from(eventQueue).wake();
-}
-
-fn queueRegister(eventQueue: *EventQueue, source: *EventSource) EventQueue.Error!void {
-    return from(eventQueue).register(source);
-}
-
-fn queueUnregister(eventQueue: *EventQueue, source: *EventSource) void {
-    from(eventQueue).unregister(source);
 }
 
 fn ignore(_: *EventCallback, _: *const Event) void {}

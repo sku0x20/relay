@@ -8,6 +8,7 @@ const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
+const implement = @import("../implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
 
 const DarwinUdpSocket = @This();
@@ -19,15 +20,9 @@ source: EventSource = .{ .vtable = &sourceVtable, .callback = .{ .onEvent = onEv
 udpCallback: ?*UdpCallback = null,
 queue: ?*EventQueue = null,
 
-const vtable: UdpSocket.VTable = .{
-    .setReadCallback = udpSetReadCallback,
-    .send = udpSend,
-    .recv = udpRecv,
-    .close = udpClose,
-    .deinit = udpDeinit,
-};
+const vtable = implement(DarwinUdpSocket, "udpSocket");
 
-const sourceVtable: EventSource.VTable = .{ .add = sourceAdd, .remove = sourceRemove };
+const sourceVtable = implement(DarwinUdpSocket, "source");
 
 pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -57,10 +52,10 @@ pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
 /// It is not queued or retried; the caller decides whether to drop or retry.
 /// UDP is lossy anyway, so dropping is usually fine, and a queue here would
 /// need memory limits and write-ready events for a case that rarely happens.
-pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) !void {
+pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
     if (datagram.len > datagram.data.len) unreachable;
     const addr = toSockaddr(datagram.peer);
-    try check(sys.sendto(self.socket, datagram.data.ptr, datagram.len, 0, &addr, @sizeOf(sys.SockaddrIn)));
+    try udpCheck(sys.sendto(self.socket, datagram.data.ptr, datagram.len, 0, &addr, @sizeOf(sys.SockaddrIn)));
 }
 
 /// Nonblocking: `error.Again` means no datagram is queued yet; wait until readable and retry.
@@ -68,11 +63,11 @@ pub fn send(self: *const DarwinUdpSocket, datagram: *const Datagram) !void {
 /// same Datagram can be reused. A datagram longer than `data` is silently truncated:
 /// the rest is discarded, and the next `recv` returns the next datagram. `len == data.len`
 /// does not tell truncation from an exact fit; that needs `recvmsg` and `MSG_TRUNC` in `msg_flags`.
-pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) !void {
+pub fn recv(self: *const DarwinUdpSocket, datagram: *Datagram) UdpSocket.Error!void {
     var addr: sys.SockaddrIn = undefined;
     var len: u32 = @sizeOf(sys.SockaddrIn);
     const n = sys.recvfrom(self.socket, datagram.data.ptr, datagram.data.len, 0, &addr, &len);
-    try check(n);
+    try udpCheck(n);
     datagram.len = @intCast(n);
     datagram.peer = fromSockaddr(addr);
 }
@@ -81,14 +76,12 @@ pub fn setReadCallback(self: *DarwinUdpSocket, callback: *UdpCallback) void {
     self.udpCallback = callback;
 }
 
-fn sourceAdd(source: *EventSource, queue: *EventQueue) EventQueue.Error!void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
+pub fn add(self: *DarwinUdpSocket, queue: *EventQueue) EventQueue.Error!void {
     self.changeRead(queue, sys.EV.ADD) catch return error.Unexpected;
     self.queue = queue;
 }
 
-fn sourceRemove(source: *EventSource, queue: *EventQueue) void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
+pub fn remove(self: *DarwinUdpSocket, queue: *EventQueue) void {
     self.changeRead(queue, sys.EV.DELETE) catch {};
     self.queue = null;
 }
@@ -116,41 +109,16 @@ fn onEvent(callback: *EventCallback, event: *const Event) void {
     udpCallback.onReadable(udpCallback, &self.udpSocket);
 }
 
-fn udpSetReadCallback(udpSocket: *UdpSocket, callback: *UdpCallback) void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.setReadCallback(callback);
-}
-
-fn udpSend(udpSocket: *UdpSocket, datagram: *const Datagram) UdpSocket.Error!void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.send(datagram) catch |err| return toUdpError(err);
-}
-
-fn udpRecv(udpSocket: *UdpSocket, datagram: *Datagram) UdpSocket.Error!void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.recv(datagram) catch |err| return toUdpError(err);
-}
-
-fn udpClose(udpSocket: *UdpSocket) UdpSocket.Error!void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.close() catch |err| return toUdpError(err);
-}
-
-fn udpDeinit(udpSocket: *UdpSocket) void {
-    const self: *DarwinUdpSocket = @fieldParentPtr("udpSocket", udpSocket);
-    self.deinit();
-}
-
-fn toUdpError(err: anyerror) UdpSocket.Error {
-    return switch (err) {
+fn udpCheck(rc: anytype) UdpSocket.Error!void {
+    check(rc) catch |err| return switch (err) {
         error.Again => error.Again,
         else => error.Unexpected,
     };
 }
 
-pub fn close(self: *DarwinUdpSocket) !void {
+pub fn close(self: *DarwinUdpSocket) UdpSocket.Error!void {
     if (self.queue) |queue| queue.unregister(&self.source);
-    try check(sys.close(self.socket));
+    try udpCheck(sys.close(self.socket));
 }
 
 pub fn deinit(self: *DarwinUdpSocket) void {
