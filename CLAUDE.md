@@ -29,6 +29,7 @@
 - Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
 - Interfaces have no logic: each function only forwards to its own vtable entry, even when it could be built from another one (`deinit` from `close`). The behaviour lives in the implementations.
 - Every interface is a vtable, even with a single function (`UdpCallback`), and has no other fields: never put one interface inside another. A struct implements it with a field, `source: EventSource = implement(DarwinUdpSocket, EventSource)`, and plain `pub` methods that take `self`. Never fill a vtable by hand.
+- Implement an interface on the file's own struct when the thing itself is that interface and its methods need its data (`DarwinUdpSocket` is an `EventSource`). Use a small struct of its own when it is a different thing (`Waker`: a queue is not an event source), or when the same interface is needed twice, because a struct can hold only one field per interface type.
 - Don't write `@fieldParentPtr` outside `downcast.zig`. Use `implement` for calls that go through a vtable, and `downcast` where platform code needs its own type back from a common interface: macOS sockets need `kq` from an `*EventQueue`, and `kq` cannot be on the common interface. Nothing checks a downcast, so wrap it in one function per type, such as `DarwinEventQueue.from`.
 
 ## Tests
