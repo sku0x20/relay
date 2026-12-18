@@ -2,7 +2,7 @@
 
 Anything the queue can listen to is an `EventSource`. Register it with `queue.register(&thing)`, and the loop calls its `onEvent` each time the kernel reports it.
 
-**Every event must have a source.** The loop calls `event.source().onEvent(event)` without checking, so the source has to give the kernel a pointer to itself in `add`. On macOS that is `udata`:
+**Every event must have a source.** The loop calls `event.source().onEvent(event)` without checking, so the source has to give the kernel a pointer to itself in `add`. On macOS that is `udata`, on Linux it is `data` in `epoll_event`. For example, on macOS:
 
 ```zig
 const Pipe = struct {

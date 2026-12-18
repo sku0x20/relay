@@ -34,9 +34,6 @@ test "no events when nothing ready" {
 }
 
 test "one event per ready source" {
-    // TODO: remove once there is a UdpSocket for Linux.
-    if (!@hasDecl(platform, "UdpSocket")) return error.SkipZigTest;
-
     var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
 
