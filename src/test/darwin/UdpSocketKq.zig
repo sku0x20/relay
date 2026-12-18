@@ -8,6 +8,7 @@ const Datagram = @import("../../main/udp/Datagram.zig");
 const UdpSocket = @import("../../main/udp/UdpSocket.zig");
 const UdpCallback = @import("../../main/udp/UdpCallback.zig");
 const SocketAddress = @import("../../main/SocketAddress.zig");
+const implement = @import("../../main/implement.zig").implement;
 
 const localhost: SocketAddress = .{
     .addr = 0x7f000001,
@@ -15,13 +16,11 @@ const localhost: SocketAddress = .{
 };
 
 const Receiver = struct {
-    callback: UdpCallback = .{ .onReadable = onReadable },
+    callback: UdpCallback = .{ .vtable = &implement(Receiver, "callback") },
     buf: [16]u8 = undefined,
     len: usize = 0,
 
-    fn onReadable(callback: *UdpCallback, socket: *UdpSocket) void {
-        const self: *Receiver = @fieldParentPtr("callback", callback);
-
+    pub fn onReadable(self: *Receiver, socket: *UdpSocket) void {
         var datagram: Datagram = .{ .data = &self.buf, .len = 0, .peer = undefined };
         socket.recv(&datagram) catch return;
         self.len = datagram.len;
@@ -72,12 +71,11 @@ test "no events after unregister" {
 
 // Each one closes the other, because kqueue does not promise which is called first.
 const Closer = struct {
-    callback: UdpCallback = .{ .onReadable = closeOther },
+    callback: UdpCallback = .{ .vtable = &implement(Closer, "callback") },
     other: *UdpSocket,
     calls: usize = 0,
 
-    fn closeOther(callback: *UdpCallback, _: *UdpSocket) void {
-        const self: *Closer = @fieldParentPtr("callback", callback);
+    pub fn onReadable(self: *Closer, _: *UdpSocket) void {
         self.calls += 1;
         self.other.close() catch unreachable;
     }

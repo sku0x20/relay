@@ -7,15 +7,15 @@ const EventLoop = @import("../../main/event/EventLoop.zig");
 const EventQueue = @import("../../main/event/EventQueue.zig");
 const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
+const implement = @import("../../main/implement.zig").implement;
 
 const FakeQueue = struct {
-    eventQueue: EventQueue = .{ .vtable = &.{ .wait = wait, .wake = wake, .register = register, .unregister = unregister } },
+    eventQueue: EventQueue = .{ .vtable = &implement(FakeQueue, "eventQueue") },
     ready: []const *EventCallback,
     woken: bool = false,
     removeCallback: ?*RemoveCallback = null,
 
-    fn wait(eventQueue: *EventQueue, events: []Event, _: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
-        const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
+    pub fn wait(self: *FakeQueue, events: []Event, _: ?u32, removeCallback: *RemoveCallback) EventQueue.Error!usize {
         self.removeCallback = removeCallback;
         for (self.ready, events[0..self.ready.len]) |callback, *event| {
             event.* = utils.toEvent(&.{
@@ -30,25 +30,22 @@ const FakeQueue = struct {
         return self.ready.len;
     }
 
-    fn wake(eventQueue: *EventQueue) EventQueue.Error!void {
-        const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
+    pub fn wake(self: *FakeQueue) EventQueue.Error!void {
         self.woken = true;
     }
 
-    fn register(_: *EventQueue, _: *EventSource) EventQueue.Error!void {}
+    pub fn register(_: *FakeQueue, _: *EventSource) EventQueue.Error!void {}
 
-    fn unregister(eventQueue: *EventQueue, source: *EventSource) void {
-        const self: *FakeQueue = @fieldParentPtr("eventQueue", eventQueue);
-        self.removeCallback.?.onRemove(self.removeCallback.?, &source.callback);
+    pub fn unregister(self: *FakeQueue, source: *EventSource) void {
+        self.removeCallback.?.onRemove(&source.callback);
     }
 };
 
 const Counter = struct {
-    callback: EventCallback = .{ .onEvent = onEvent },
+    callback: EventCallback = .{ .vtable = &implement(Counter, "callback") },
     calls: usize = 0,
 
-    fn onEvent(callback: *EventCallback, _: *const Event) void {
-        const self: *Counter = @fieldParentPtr("callback", callback);
+    pub fn onEvent(self: *Counter, _: *const Event) void {
         self.calls += 1;
     }
 };
@@ -66,12 +63,11 @@ test "each ready callback called once" {
 }
 
 const Stopper = struct {
-    callback: EventCallback = .{ .onEvent = onEvent },
+    callback: EventCallback = .{ .vtable = &implement(Stopper, "callback") },
     loop: *EventLoop = undefined,
     calls: usize = 0,
 
-    fn onEvent(callback: *EventCallback, _: *const Event) void {
-        const self: *Stopper = @fieldParentPtr("callback", callback);
+    pub fn onEvent(self: *Stopper, _: *const Event) void {
         self.calls += 1;
         if (self.calls == 3) self.loop.stop() catch unreachable;
     }
@@ -109,26 +105,26 @@ test "nothing handled when already stopped" {
 }
 
 const CountingSource = struct {
-    source: EventSource = .{ .vtable = &.{ .add = add, .remove = remove }, .callback = .{ .onEvent = onEvent } },
+    source: EventSource = .{
+        .vtable = &implement(CountingSource, "source"),
+        .callback = .{ .vtable = &implement(CountingSource, "source.callback") },
+    },
     calls: usize = 0,
 
-    fn add(_: *EventSource, _: *EventQueue) EventQueue.Error!void {}
-    fn remove(_: *EventSource, _: *EventQueue) void {}
+    pub fn add(_: *CountingSource, _: *EventQueue) EventQueue.Error!void {}
+    pub fn remove(_: *CountingSource, _: *EventQueue) void {}
 
-    fn onEvent(callback: *EventCallback, _: *const Event) void {
-        const source: *EventSource = @fieldParentPtr("callback", callback);
-        const self: *CountingSource = @fieldParentPtr("source", source);
+    pub fn onEvent(self: *CountingSource, _: *const Event) void {
         self.calls += 1;
     }
 };
 
 const Remover = struct {
-    callback: EventCallback = .{ .onEvent = onEvent },
+    callback: EventCallback = .{ .vtable = &implement(Remover, "callback") },
     queue: *EventQueue = undefined,
     target: *EventSource,
 
-    fn onEvent(callback: *EventCallback, _: *const Event) void {
-        const self: *Remover = @fieldParentPtr("callback", callback);
+    pub fn onEvent(self: *Remover, _: *const Event) void {
         self.queue.unregister(self.target);
     }
 };

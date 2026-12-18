@@ -2,7 +2,6 @@ const sys = @import("sys.zig");
 const utils = @import("utils.zig");
 const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig").Event;
-const EventCallback = @import("../event/Event.zig").EventCallback;
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
@@ -16,13 +15,13 @@ const DarwinUdpSocket = @This();
 socket: i32,
 address: SocketAddress,
 udpSocket: UdpSocket = .{ .vtable = &vtable },
-source: EventSource = .{ .vtable = &sourceVtable, .callback = .{ .onEvent = onEvent } },
+source: EventSource = .{ .vtable = &sourceVtable, .callback = .{ .vtable = &callbackVtable } },
 udpCallback: ?*UdpCallback = null,
 queue: ?*EventQueue = null,
 
 const vtable = implement(DarwinUdpSocket, "udpSocket");
-
 const sourceVtable = implement(DarwinUdpSocket, "source");
+const callbackVtable = implement(DarwinUdpSocket, "source.callback");
 
 pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.DGRAM, 0);
@@ -98,15 +97,12 @@ fn changeRead(self: *DarwinUdpSocket, queue: *EventQueue, flags: u16) !void {
     try check(sys.kevent(DarwinEventQueue.from(queue).kq, &changes, changes.len, null, 0, null));
 }
 
-fn onEvent(callback: *EventCallback, event: *const Event) void {
-    const source: *EventSource = @fieldParentPtr("callback", callback);
-    const self: *DarwinUdpSocket = @fieldParentPtr("source", source);
+pub fn onEvent(self: *DarwinUdpSocket, event: *const Event) void {
     if (utils.toKevent(event).filter != sys.READ.FILTER) return;
 
     // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
     // because the kernel reports the socket again until its datagrams are read.
-    const udpCallback = self.udpCallback.?;
-    udpCallback.onReadable(udpCallback, &self.udpSocket);
+    self.udpCallback.?.onReadable(&self.udpSocket);
 }
 
 fn udpCheck(rc: anytype) UdpSocket.Error!void {

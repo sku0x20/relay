@@ -16,7 +16,7 @@ const vtable = implement(DarwinEventQueue, "eventQueue");
 
 // The loop calls this for a wake event. It does nothing, because the wake only had to end the wait.
 // All queues share this one, because it uses no data from the queue.
-var wakeCallback: EventCallback = .{ .onEvent = ignore };
+var wakeCallback: EventCallback = .{ .vtable = &.{ .onEvent = ignore } };
 
 pub fn init() !DarwinEventQueue {
     const kq = sys.kqueue();
@@ -67,7 +67,7 @@ pub fn unregister(self: *DarwinEventQueue, source: *EventSource) void {
     source.remove(&self.eventQueue);
     // Null until the first `wait`, when there are no events to remove yet.
     const removeCallback = self.removeCallback orelse return;
-    removeCallback.onRemove(removeCallback, &source.callback);
+    removeCallback.onRemove(&source.callback);
 }
 
 pub fn close(self: *DarwinEventQueue) !void {

@@ -7,11 +7,12 @@ const EventCallback = @import("../../main/event/Event.zig").EventCallback;
 const EventQueue = @import("../../main/event/EventQueue.zig");
 const EventSource = @import("../../main/event/EventSource.zig");
 const RemoveCallback = @import("../../main/event/RemoveCallback.zig");
+const implement = @import("../../main/implement.zig").implement;
 
 fn onEvent(_: *EventCallback, _: *const Event) void {}
 fn onRemove(_: *RemoveCallback, _: *const EventCallback) void {}
 
-var noRemove: RemoveCallback = .{ .onRemove = onRemove };
+var noRemove: RemoveCallback = .{ .vtable = &.{ .onRemove = onRemove } };
 
 fn trigger(kq: i32, ident: usize, callback: *EventCallback) !void {
     var change = [_]sys.Kevent{.{
@@ -39,8 +40,8 @@ test "one event per ready callback" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
 
-    var first: EventCallback = .{ .onEvent = onEvent };
-    var second: EventCallback = .{ .onEvent = onEvent };
+    var first: EventCallback = .{ .vtable = &.{ .onEvent = onEvent } };
+    var second: EventCallback = .{ .vtable = &.{ .onEvent = onEvent } };
     try trigger(queue.kq, 1, &first);
     try trigger(queue.kq, 2, &second);
 
@@ -63,8 +64,7 @@ test "wait returns after wake" {
     try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove));
 
     // The loop calls every event's callback, so the wake's must be callable too.
-    const callback = events[0].callback();
-    callback.onEvent(callback, &events[0]);
+    events[0].callback().onEvent(&events[0]);
 }
 
 test "one wake ends one wait" {
@@ -107,11 +107,10 @@ test "no events when signal interrupts wait" {
 }
 
 const Recorder = struct {
-    removeCallback: RemoveCallback = .{ .onRemove = record },
+    removeCallback: RemoveCallback = .{ .vtable = &implement(Recorder, "removeCallback") },
     removed: ?*const EventCallback = null,
 
-    fn record(removeCallback: *RemoveCallback, callback: *const EventCallback) void {
-        const self: *Recorder = @fieldParentPtr("removeCallback", removeCallback);
+    pub fn onRemove(self: *Recorder, callback: *const EventCallback) void {
         self.removed = callback;
     }
 };
@@ -123,7 +122,7 @@ test "unregister calls remove callback" {
     var queue = try DarwinEventQueue.init();
     defer queue.close() catch {};
     var recorder: Recorder = .{};
-    var source: EventSource = .{ .vtable = &.{ .add = add, .remove = remove }, .callback = .{ .onEvent = onEvent } };
+    var source: EventSource = .{ .vtable = &.{ .add = add, .remove = remove }, .callback = .{ .vtable = &.{ .onEvent = onEvent } } };
 
     var events: [1]Event = undefined;
     _ = try queue.eventQueue.wait(&events, 0, &recorder.removeCallback);

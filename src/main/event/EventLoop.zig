@@ -2,14 +2,17 @@ const Event = @import("Event.zig").Event;
 const EventCallback = @import("Event.zig").EventCallback;
 const EventQueue = @import("EventQueue.zig");
 const RemoveCallback = @import("RemoveCallback.zig");
+const implement = @import("../implement.zig").implement;
 
 const EventLoop = @This();
 
 queue: *EventQueue,
 stopped: bool = false,
-removeCallback: RemoveCallback = .{ .onRemove = onRemove },
+removeCallback: RemoveCallback = .{ .vtable = &removeVtable },
 // Events from the last `wait` whose callbacks have not been called yet.
 batch: []Event = &.{},
+
+const removeVtable = implement(EventLoop, "removeCallback");
 
 /// Runs until `stop` is called. A stopped loop stays stopped: running it again returns at once.
 pub fn run(self: *EventLoop) EventQueue.Error!void {
@@ -31,13 +34,11 @@ pub fn runOnce(self: *EventLoop, timeoutMs: ?u32) EventQueue.Error!void {
     while (self.batch.len > 0) {
         const event = &self.batch[0];
         self.batch = self.batch[1..];
-        const callback = event.callback();
-        callback.onEvent(callback, event);
+        event.callback().onEvent(event);
     }
 }
 
-fn onRemove(removeCallback: *RemoveCallback, callback: *const EventCallback) void {
-    const self: *EventLoop = @fieldParentPtr("removeCallback", removeCallback);
+pub fn onRemove(self: *EventLoop, callback: *const EventCallback) void {
     var i: usize = 0;
     while (i < self.batch.len) {
         if (self.batch[i].callback() != callback) {

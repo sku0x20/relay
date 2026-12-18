@@ -10,5 +10,13 @@ pub const Event = struct {
 };
 
 pub const EventCallback = struct {
-    onEvent: *const fn (self: *EventCallback, event: *const Event) void,
+    vtable: *const VTable,
+
+    pub const VTable = struct {
+        onEvent: *const fn (self: *EventCallback, event: *const Event) void,
+    };
+
+    pub fn onEvent(self: *EventCallback, event: *const Event) void {
+        self.vtable.onEvent(self, event);
+    }
 };
