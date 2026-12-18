@@ -12,6 +12,18 @@ kq: i32,
 eventQueue: EventQueue = implement(DarwinEventQueue, EventQueue),
 removeCallback: ?*RemoveCallback = null,
 
+// The source of a wake event. It does nothing, because the wake only had to end the wait.
+// All queues share this one, because it uses no data from the queue.
+const Waker = struct {
+    source: EventSource = implement(Waker, EventSource),
+
+    pub fn add(_: *Waker, _: *EventQueue) EventQueue.Error!void {}
+    pub fn remove(_: *Waker, _: *EventQueue) void {}
+    pub fn onEvent(_: *Waker, _: *const Event) void {}
+};
+
+var waker: Waker = .{};
+
 pub fn init() !DarwinEventQueue {
     const kq = sys.kqueue();
     if (kq == -1) return error.Unexpected;
@@ -48,7 +60,7 @@ pub fn wake(self: *const DarwinEventQueue) EventQueue.Error!void {
         .flags = sys.EV.ADD | sys.EV.CLEAR,
         .fflags = sys.USER.TRIGGER,
         .data = 0,
-        .udata = null,
+        .udata = &waker.source,
     }};
     if (sys.kevent(self.kq, &changes, changes.len, null, 0, null) == -1) return error.Unexpected;
 }

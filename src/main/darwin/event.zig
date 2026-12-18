@@ -5,6 +5,7 @@ const EventSource = @import("../event/EventSource.zig");
 
 pub const Event = sys.Kevent;
 
-pub inline fn source(event: *const CommonEvent) ?*EventSource {
-    return @ptrCast(@alignCast(utils.toKevent(event).udata));
+// Never null: everything that adds a kevent must set its EventSource as udata.
+pub inline fn source(event: *const CommonEvent) *EventSource {
+    return @ptrCast(@alignCast(utils.toKevent(event).udata.?));
 }

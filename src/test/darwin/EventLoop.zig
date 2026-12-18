@@ -10,7 +10,7 @@ const implement = @import("../../main/polymorphism/implement.zig").implement;
 
 const FakeQueue = struct {
     eventQueue: EventQueue = implement(FakeQueue, EventQueue),
-    ready: []const ?*EventSource,
+    ready: []const *EventSource,
     woken: bool = false,
     removeCallback: ?*RemoveCallback = null,
 
@@ -62,16 +62,6 @@ test "each ready source called once" {
 
     try testing.expectEqual(1, first.calls);
     try testing.expectEqual(1, second.calls);
-}
-
-test "event without source skipped" {
-    var counter: Counter = .{};
-    var queue: FakeQueue = .{ .ready = &.{ null, &counter.source } };
-    var loop: EventLoop = .{ .queue = &queue.eventQueue };
-
-    try loop.runOnce(0);
-
-    try testing.expectEqual(1, counter.calls);
 }
 
 const Stopper = struct {

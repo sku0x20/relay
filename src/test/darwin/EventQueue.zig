@@ -73,7 +73,8 @@ test "wait returns after wake" {
     var events: [1]Event = undefined;
     try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &noRemove.callback));
 
-    try testing.expectEqual(null, events[0].source());
+    // The loop calls every event's source, so the wake's must be callable too.
+    events[0].source().onEvent(&events[0]);
 }
 
 test "one wake ends one wait" {

@@ -32,7 +32,7 @@ pub fn runOnce(self: *EventLoop, timeoutMs: ?u32) EventQueue.Error!void {
     while (self.batch.len > 0) {
         const event = &self.batch[0];
         self.batch = self.batch[1..];
-        if (event.source()) |source| source.onEvent(event);
+        event.source().onEvent(event);
     }
 }
 

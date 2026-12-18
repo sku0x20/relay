@@ -5,8 +5,8 @@ const EventSource = @import("EventSource.zig");
 pub const Event = struct {
     data: [@sizeOf(native.Event)]u8 align(@alignOf(native.Event)),
 
-    /// Null for a wake, which only ends the wait and has nothing to handle.
-    pub inline fn source(self: *const Event) ?*EventSource {
+    /// Every event has a source, so that the loop can handle all of them the same way.
+    pub inline fn source(self: *const Event) *EventSource {
         return native.source(self);
     }
 };
