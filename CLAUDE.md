@@ -27,6 +27,7 @@
 - relay is a library first, with the CLI built on top. Library code never switches on the OS: platform differences go behind a vtable interface (`UdpSocket`, `EventQueue`).
 - The one exception is `platform.zig`, only for types whose memory layout the kernel dictates (`Event`).
 - Startup code (the CLI) may switch on the OS to create that platform's implementations, e.g. `DarwinUdpSocket`.
+- The library is transparent: its users can reach every part of it and replace any part with their own. Nothing is hidden as internal, not even `sys.zig`, because someone who writes their own `EventSource` needs it.
 - Interfaces have no logic: each function only forwards to its own vtable entry, even when it could be built from another one (`deinit` from `close`). The behaviour lives in the implementations.
 - Every interface is a vtable, even with a single function (`UdpCallback`), and has no other fields: never put one interface inside another. A struct implements it with a field, `source: EventSource = implement(DarwinUdpSocket, EventSource)`, and plain `pub` methods that take `self`. Never fill a vtable by hand.
 - Implement an interface on the file's own struct when the thing itself is that interface and its methods need its data (`DarwinUdpSocket` is an `EventSource`). Use a small struct of its own when it is a different thing (`Waker`: a queue is not an event source), or when the same interface is needed twice, because a struct can hold only one field per interface type.
