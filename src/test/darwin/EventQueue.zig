@@ -133,7 +133,7 @@ test "unregister calls remove callback" {
 
     var events: [1]Event = undefined;
     _ = try queue.eventQueue.wait(&events, 0, &recorder.removeCallback);
-    queue.eventQueue.unregister(&stub.source);
+    queue.eventQueue.unregister(&stub);
 
     try testing.expectEqual(&stub.source, recorder.removed);
 }

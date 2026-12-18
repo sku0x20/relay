@@ -38,8 +38,8 @@ test "datagram received in onReadable" {
     defer socket.deinit();
 
     var receiver: Receiver = .{};
-    socket.udpSocket.setReadCallback(&receiver.callback);
-    try queue.eventQueue.register(&socket.source);
+    socket.udpSocket.setReadCallback(&receiver);
+    try queue.eventQueue.register(&socket);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
@@ -59,8 +59,8 @@ test "no events after unregister" {
     var socket = try DarwinUdpSocket.init(localhost);
     defer socket.deinit();
 
-    try queue.eventQueue.register(&socket.source);
-    queue.eventQueue.unregister(&socket.source);
+    try queue.eventQueue.register(&socket);
+    queue.eventQueue.unregister(&socket);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = socket.address });
@@ -95,10 +95,10 @@ test "no onReadable after close" {
 
     var firstCloser: Closer = .{ .other = &second.udpSocket };
     var secondCloser: Closer = .{ .other = &first.udpSocket };
-    first.udpSocket.setReadCallback(&firstCloser.callback);
-    second.udpSocket.setReadCallback(&secondCloser.callback);
-    try queue.eventQueue.register(&first.source);
-    try queue.eventQueue.register(&second.source);
+    first.udpSocket.setReadCallback(&firstCloser);
+    second.udpSocket.setReadCallback(&secondCloser);
+    try queue.eventQueue.register(&first);
+    try queue.eventQueue.register(&second);
 
     var payload = "hi".*;
     try sender.send(&.{ .data = &payload, .len = payload.len, .peer = first.address });

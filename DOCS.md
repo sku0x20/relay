@@ -1,6 +1,6 @@
 # Event sources
 
-Anything the queue can listen to is an `EventSource`. Register it with `queue.register(&thing.source)`, and the loop calls its `onEvent` each time the kernel reports it.
+Anything the queue can listen to is an `EventSource`. Register it with `queue.register(&thing)`, and the loop calls its `onEvent` each time the kernel reports it.
 
 **Every event must have a source.** The loop calls `event.source().onEvent(event)` without checking, so the source has to give the kernel a pointer to itself in `add`. On macOS that is `udata`:
 
@@ -35,7 +35,7 @@ const Pipe = struct {
     }
 };
 
-try queue.register(&pipe.source);
+try queue.register(&pipe);
 ```
 
 If `udata` is missing, the loop panics on the first event in Debug and ReleaseSafe builds. ReleaseFast and ReleaseSmall do not check, so anything can happen there.

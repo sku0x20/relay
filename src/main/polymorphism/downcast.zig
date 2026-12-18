@@ -4,7 +4,8 @@ pub inline fn downcast(comptime T: type, ptr: anytype) *T {
     return @fieldParentPtr(fieldOf(T, @typeInfo(@TypeOf(ptr)).pointer.child), ptr);
 }
 
-fn fieldOf(comptime T: type, comptime Interface: type) []const u8 {
+/// The name of the field of `T` that holds an `Interface`.
+pub fn fieldOf(comptime T: type, comptime Interface: type) []const u8 {
     const info = @typeInfo(T).@"struct";
     var found: ?[]const u8 = null;
     for (info.field_names, info.field_types) |name, F| {

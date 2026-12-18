@@ -1,6 +1,7 @@
 const Event = @import("Event.zig").Event;
 const EventSource = @import("EventSource.zig");
 const RemoveCallback = @import("RemoveCallback.zig");
+const upcast = @import("../polymorphism/upcast.zig").upcast;
 
 const EventQueue = @This();
 
@@ -28,14 +29,15 @@ pub fn wake(self: *EventQueue) Error!void {
     return self.vtable.wake(self);
 }
 
-/// The kernel keeps a pointer to `source`, so it may not move until it is unregistered.
+/// `source` is a pointer to an `EventSource`, or to a struct that implements it.
+/// The kernel keeps a pointer to it, so it may not move until it is unregistered.
 /// The source may keep a pointer to the queue, so unregister or close the source before closing the queue.
-pub fn register(self: *EventQueue, source: *EventSource) Error!void {
-    return self.vtable.register(self, source);
+pub fn register(self: *EventQueue, source: anytype) Error!void {
+    return self.vtable.register(self, upcast(EventSource, source));
 }
 
 /// Stops the kernel from reporting `source`, then asks the caller of `wait`, through its `removeCallback`,
-/// to drop the events it still has for it.
-pub fn unregister(self: *EventQueue, source: *EventSource) void {
-    self.vtable.unregister(self, source);
+/// to drop the events it still has for it. Takes the same pointers as `register`.
+pub fn unregister(self: *EventQueue, source: anytype) void {
+    self.vtable.unregister(self, upcast(EventSource, source));
 }

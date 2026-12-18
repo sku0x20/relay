@@ -112,7 +112,7 @@ fn udpCheck(rc: anytype) UdpSocket.Error!void {
 }
 
 pub fn close(self: *DarwinUdpSocket) UdpSocket.Error!void {
-    if (self.queue) |queue| queue.unregister(&self.source);
+    if (self.queue) |queue| queue.unregister(self);
     try udpCheck(sys.close(self.socket));
 }
 
