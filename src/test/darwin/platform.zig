@@ -4,6 +4,7 @@ const EventSource = @import("../../lib/event/EventSource.zig");
 
 pub const sys = @import("../../lib/darwin/sys.zig");
 pub const EventQueue = @import("../../lib/darwin/EventQueue.zig");
+pub const TcpListener = @import("../../lib/darwin/TcpListener.zig");
 pub const UdpSocket = @import("../../lib/darwin/UdpSocket.zig");
 
 /// An event as the kernel would report it for `source`, for tests without a real queue.

@@ -15,5 +15,8 @@ comptime {
     }
     if (builtin.os.tag.isDarwin()) {
         _ = @import("darwin/0_all.zig");
+
+        // Shared by all platforms, but only macOS has the implementation so far.
+        _ = @import("tcp/TcpListener.zig");
     }
 }
