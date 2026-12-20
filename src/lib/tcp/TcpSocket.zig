@@ -13,6 +13,8 @@ pub const VTable = struct {
     setCallback: *const fn (self: *TcpSocket, callback: *TcpCallback) void,
     read: *const fn (self: *TcpSocket, data: []u8) Error!usize,
     write: *const fn (self: *TcpSocket, data: []const u8) Error!usize,
+    pauseRead: *const fn (self: *TcpSocket) Error!void,
+    resumeRead: *const fn (self: *TcpSocket) Error!void,
     setKeepAlive: *const fn (self: *TcpSocket, keepAlive: KeepAlive) Error!void,
     close: *const fn (self: *TcpSocket) Error!void,
     deinit: *const fn (self: *TcpSocket) void,
@@ -32,12 +34,26 @@ pub fn read(self: *TcpSocket, data: []u8) Error!usize {
     return self.vtable.read(self, data);
 }
 
+/// Copies `data` into the kernel's send buffer, as far as there is room. The buffer empties as the peer reads.
 /// Returns how many bytes were taken, which can be fewer than `data` has. The caller keeps the rest and retries.
 /// Nonblocking: `error.Again` means there was no room for any of it.
 /// In both cases `onWritable` is called once when there is room again. For that, the socket must be registered with
 /// a queue when this is called, and unregistering it cancels the call.
 pub fn write(self: *TcpSocket, data: []const u8) Error!usize {
     return self.vtable.write(self, data);
+}
+
+/// Stops `onReadable` until `resumeRead`, for when there is nowhere to put new bytes. They wait in the kernel,
+/// and when its buffer is full, TCP makes the peer stop sending. `read` itself still works.
+/// `onReadable` is also how a peer that closed is noticed, so that has to wait until `resumeRead` as well.
+/// The socket can be paused before it is registered, and stays paused when it is unregistered.
+pub fn pauseRead(self: *TcpSocket) Error!void {
+    return self.vtable.pauseRead(self);
+}
+
+/// Does nothing if reading is not paused, so it can be called without checking.
+pub fn resumeRead(self: *TcpSocket) Error!void {
+    return self.vtable.resumeRead(self);
 }
 
 /// Lets the kernel check that a quiet peer is still there. Without this, a peer that disappears without closing,

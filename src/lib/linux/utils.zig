@@ -16,16 +16,16 @@ pub inline fn toEpollEvent(event: *const Event) *const sys.EpollEvent {
 
 /// Asks for the read event of `fd`. The loop calls `source` for it.
 pub fn addRead(queue: *EventQueue, fd: i32, source: *EventSource) EventQueue.Error!void {
-    try control(queue, sys.EPOLL.CTL_ADD, fd, source, sys.EPOLL.IN);
+    try changeEvents(queue, fd, source, 0, sys.EPOLL.IN);
 }
 
-/// Replaces the events asked for, because epoll has one registration for each FD.
-pub fn setEvents(queue: *EventQueue, fd: i32, source: *EventSource, events: u32) EventQueue.Error!void {
-    try control(queue, sys.EPOLL.CTL_MOD, fd, source, events);
-}
-
-fn control(queue: *EventQueue, operation: c_int, fd: i32, source: *EventSource, events: u32) EventQueue.Error!void {
-    const event: sys.EpollEvent = .{ .events = events, .data = @intFromPtr(source) };
+/// Asks for the events `new` instead of `old`, because epoll has one registration for each FD. 0 means none.
+pub fn changeEvents(queue: *EventQueue, fd: i32, source: *EventSource, old: u32, new: u32) EventQueue.Error!void {
+    if (old == new) return;
+    // epoll reports a broken connection even when no events are asked for. Nobody would handle that and the loop
+    // would spin, so an FD without events is taken out completely.
+    const operation = if (old == 0) sys.EPOLL.CTL_ADD else if (new == 0) sys.EPOLL.CTL_DEL else sys.EPOLL.CTL_MOD;
+    const event: sys.EpollEvent = .{ .events = new, .data = @intFromPtr(source) };
     if (sys.epoll_ctl(epfdOf(queue), operation, fd, &event) == -1) return error.Unexpected;
 }
 

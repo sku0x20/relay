@@ -18,6 +18,7 @@ callback: ?*TcpCallback = null,
 queue: ?*EventQueue = null,
 // A `write` did not take everything, and `onWritable` has not been called for it yet.
 awaitsRoom: bool = false,
+paused: bool = false,
 
 pub fn setCallback(self: *LinuxTcpSocket, callback: *TcpCallback) void {
     self.callback = callback;
@@ -33,20 +34,39 @@ pub fn write(self: *LinuxTcpSocket, data: []const u8) TcpSocket.Error!usize {
     // Without NOSIGNAL, writing to a peer that is gone kills the whole process.
     const n = sys.send(self.socket, data.ptr, data.len, sys.MSG.NOSIGNAL);
     check(n) catch |err| {
-        if (err == error.Again) try self.setAwaitsRoom(true);
+        if (err == error.Again) try self.awaitRoom();
         return err;
     };
-    if (n < data.len) try self.setAwaitsRoom(true);
+    if (n < data.len) try self.awaitRoom();
     return @intCast(n);
 }
 
-// Asks for OUT only while needed, because a socket is writable almost all the time and the loop would spin.
-fn setAwaitsRoom(self: *LinuxTcpSocket, awaitsRoom: bool) EventQueue.Error!void {
-    const queue = self.queue orelse return;
-    if (self.awaitsRoom == awaitsRoom) return;
-    const events = if (awaitsRoom) sys.EPOLL.IN | sys.EPOLL.OUT else sys.EPOLL.IN;
-    try utils.setEvents(queue, self.socket, &self.source, events);
+fn awaitRoom(self: *LinuxTcpSocket) EventQueue.Error!void {
+    if (self.queue != null) try self.change(self.paused, true);
+}
+
+pub fn pauseRead(self: *LinuxTcpSocket) TcpSocket.Error!void {
+    try self.change(true, self.awaitsRoom);
+}
+
+pub fn resumeRead(self: *LinuxTcpSocket) TcpSocket.Error!void {
+    try self.change(false, self.awaitsRoom);
+}
+
+fn change(self: *LinuxTcpSocket, paused: bool, awaitsRoom: bool) EventQueue.Error!void {
+    if (self.queue) |queue| {
+        const old = eventsFor(self.paused, self.awaitsRoom);
+        try utils.changeEvents(queue, self.socket, &self.source, old, eventsFor(paused, awaitsRoom));
+    }
+    self.paused = paused;
     self.awaitsRoom = awaitsRoom;
+}
+
+// OUT only while needed, because a socket is writable almost all the time and the loop would spin.
+fn eventsFor(paused: bool, awaitsRoom: bool) u32 {
+    const in: u32 = if (paused) 0 else sys.EPOLL.IN;
+    const out: u32 = if (awaitsRoom) sys.EPOLL.OUT else 0;
+    return in | out;
 }
 
 pub fn setKeepAlive(self: *const LinuxTcpSocket, keepAlive: KeepAlive) TcpSocket.Error!void {
@@ -61,7 +81,7 @@ fn setOption(self: *const LinuxTcpSocket, level: c_int, name: c_int, value: c_in
 }
 
 pub fn add(self: *LinuxTcpSocket, queue: *EventQueue) EventQueue.Error!void {
-    try utils.addRead(queue, self.socket, &self.source);
+    try utils.changeEvents(queue, self.socket, &self.source, 0, eventsFor(self.paused, false));
     self.queue = queue;
 }
 
@@ -81,7 +101,7 @@ pub fn onEvent(self: *LinuxTcpSocket, event: *const Event) void {
     if (utils.toEpollEvent(event).events & sys.EPOLL.OUT == 0) return callback.onReadable(self);
 
     // Before the callback, because a `write` in there can ask for it again.
-    self.setAwaitsRoom(false) catch {};
+    self.change(self.paused, false) catch {};
     callback.onWritable(self);
 }
 

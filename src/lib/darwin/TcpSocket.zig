@@ -16,6 +16,7 @@ tcpSocket: TcpSocket = implement(DarwinTcpSocket, TcpSocket),
 source: EventSource = implement(DarwinTcpSocket, EventSource),
 callback: ?*TcpCallback = null,
 queue: ?*EventQueue = null,
+paused: bool = false,
 
 pub fn setCallback(self: *DarwinTcpSocket, callback: *TcpCallback) void {
     self.callback = callback;
@@ -44,6 +45,21 @@ fn awaitRoom(self: *DarwinTcpSocket) TcpSocket.Error!void {
     utils.changeWrite(queue, self.socket, &self.source, sys.EV.ADD | sys.EV.ONESHOT) catch return error.Unexpected;
 }
 
+pub fn pauseRead(self: *DarwinTcpSocket) TcpSocket.Error!void {
+    try self.setPaused(true);
+}
+
+pub fn resumeRead(self: *DarwinTcpSocket) TcpSocket.Error!void {
+    try self.setPaused(false);
+}
+
+fn setPaused(self: *DarwinTcpSocket, paused: bool) TcpSocket.Error!void {
+    if (self.paused == paused) return;
+    const flags = if (paused) sys.EV.DISABLE else sys.EV.ENABLE;
+    if (self.queue) |queue| utils.changeRead(queue, self.socket, &self.source, flags) catch return error.Unexpected;
+    self.paused = paused;
+}
+
 pub fn setKeepAlive(self: *const DarwinTcpSocket, keepAlive: KeepAlive) TcpSocket.Error!void {
     try self.setOption(sys.IPPROTO.TCP, sys.TCP.KEEPALIVE, keepAlive.idle);
     try self.setOption(sys.IPPROTO.TCP, sys.TCP.KEEPINTVL, keepAlive.interval);
@@ -56,7 +72,8 @@ fn setOption(self: *const DarwinTcpSocket, level: c_int, name: c_int, value: c_i
 }
 
 pub fn add(self: *DarwinTcpSocket, queue: *EventQueue) EventQueue.Error!void {
-    utils.changeRead(queue, self.socket, &self.source, sys.EV.ADD) catch return error.Unexpected;
+    const flags = if (self.paused) sys.EV.ADD | sys.EV.DISABLE else sys.EV.ADD;
+    utils.changeRead(queue, self.socket, &self.source, flags) catch return error.Unexpected;
     self.queue = queue;
 }
 
@@ -72,7 +89,8 @@ pub fn onEvent(self: *DarwinTcpSocket, event: *const Event) void {
     // because the kernel reports the socket again until its bytes are read.
     const callback = self.callback.?;
     if (utils.toKevent(event).filter == sys.WRITE.FILTER) return callback.onWritable(self);
-    callback.onReadable(self);
+    // The read event can be in the same batch as the write event whose callback paused reading.
+    if (!self.paused) callback.onReadable(self);
 }
 
 pub fn close(self: *DarwinTcpSocket) TcpSocket.Error!void {
