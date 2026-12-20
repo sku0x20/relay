@@ -1,5 +1,8 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
+const Event = @import("../event/Event.zig");
+const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
 const TcpCallback = @import("../tcp/TcpCallback.zig");
 const TcpSocket = @import("../tcp/TcpSocket.zig");
 const implement = @import("../polymorphism/implement.zig").implement;
@@ -9,10 +12,12 @@ const DarwinTcpSocket = @This();
 // No connection until `accept` fills it in.
 socket: i32 = -1,
 tcpSocket: TcpSocket = implement(DarwinTcpSocket, TcpSocket),
-tcpCallback: ?*TcpCallback = null,
+source: EventSource = implement(DarwinTcpSocket, EventSource),
+callback: ?*TcpCallback = null,
+queue: ?*EventQueue = null,
 
 pub fn setCallback(self: *DarwinTcpSocket, callback: *TcpCallback) void {
-    self.tcpCallback = callback;
+    self.callback = callback;
 }
 
 pub fn read(self: *const DarwinTcpSocket, data: []u8) TcpSocket.Error!usize {
@@ -28,7 +33,24 @@ pub fn write(self: *const DarwinTcpSocket, data: []const u8) TcpSocket.Error!usi
     return @intCast(n);
 }
 
+pub fn add(self: *DarwinTcpSocket, queue: *EventQueue) EventQueue.Error!void {
+    utils.changeRead(queue, self.socket, &self.source, sys.EV.ADD) catch return error.Unexpected;
+    self.queue = queue;
+}
+
+pub fn remove(self: *DarwinTcpSocket, queue: *EventQueue) void {
+    utils.changeRead(queue, self.socket, &self.source, sys.EV.DELETE) catch {};
+    self.queue = null;
+}
+
+pub fn onEvent(self: *DarwinTcpSocket, _: *const Event) void {
+    // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
+    // because the kernel reports the socket again until its bytes are read.
+    self.callback.?.onReadable(self);
+}
+
 pub fn close(self: *DarwinTcpSocket) TcpSocket.Error!void {
+    if (self.queue) |queue| queue.unregister(self);
     try check(sys.close(self.socket));
 }
 

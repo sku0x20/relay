@@ -5,7 +5,10 @@ const sys = platform.sys;
 
 const TcpListener = platform.TcpListener;
 const TcpSocket = platform.TcpSocket;
+const EventSource = @import("../../lib/event/EventSource.zig");
+const RemoveCallback = @import("../../lib/event/RemoveCallback.zig");
 const SocketAddress = @import("../../lib/SocketAddress.zig");
+const implement = @import("../../lib/polymorphism/implement.zig").implement;
 
 pub const localhost: SocketAddress = .{
     .addr = 0x7f000001,
@@ -34,3 +37,31 @@ pub fn acceptWait(listener: *TcpListener, socket: *TcpSocket) !void {
     }
     return error.Timeout;
 }
+
+/// An accepted socket, and the client at the other end of it.
+pub const Pair = struct {
+    socket: TcpSocket,
+    client: i32,
+
+    pub fn init() !Pair {
+        var listener = try TcpListener.init(localhost);
+        defer listener.deinit();
+
+        const client = try connect(listener.address);
+        errdefer _ = sys.close(client);
+
+        var socket: TcpSocket = .{};
+        try acceptWait(&listener, &socket);
+        return .{ .socket = socket, .client = client };
+    }
+};
+
+/// Remembers which source a queue asked to remove.
+pub const Recorder = struct {
+    callback: RemoveCallback = implement(Recorder, RemoveCallback),
+    removed: ?*const EventSource = null,
+
+    pub fn onRemove(self: *Recorder, source: *const EventSource) void {
+        self.removed = source;
+    }
+};

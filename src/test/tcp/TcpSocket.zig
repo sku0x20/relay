@@ -4,26 +4,8 @@ const platform = @import("../platform.zig").platform;
 const sys = platform.sys;
 const utils = @import("utils.zig");
 
-const TcpListener = platform.TcpListener;
 const TcpSocket = platform.TcpSocket;
-
-// An accepted socket, and the client at the other end of it.
-const Pair = struct {
-    socket: TcpSocket,
-    client: i32,
-
-    fn init() !Pair {
-        var listener = try TcpListener.init(utils.localhost);
-        defer listener.deinit();
-
-        const client = try utils.connect(listener.address);
-        errdefer _ = sys.close(client);
-
-        var socket: TcpSocket = .{};
-        try utils.acceptWait(&listener, &socket);
-        return .{ .socket = socket, .client = client };
-    }
-};
+const Pair = utils.Pair;
 
 test "read fails before accept" {
     var socket: TcpSocket = .{};

@@ -5,8 +5,6 @@ const utils = @import("utils.zig");
 
 const Event = @import("../../lib/event/Event.zig");
 const EventLoop = @import("../../lib/event/EventLoop.zig");
-const EventSource = @import("../../lib/event/EventSource.zig");
-const RemoveCallback = @import("../../lib/event/RemoveCallback.zig");
 const TcpListener = @import("../../lib/tcp/TcpListener.zig");
 const TcpListenerCallback = @import("../../lib/tcp/TcpListenerCallback.zig");
 const implement = @import("../../lib/polymorphism/implement.zig").implement;
@@ -61,19 +59,10 @@ test "no events after unregister" {
     try testing.expectEqual(0, try queue.eventQueue.wait(&events, 100, &loop));
 }
 
-const Recorder = struct {
-    callback: RemoveCallback = implement(Recorder, RemoveCallback),
-    removed: ?*const EventSource = null,
-
-    pub fn onRemove(self: *Recorder, source: *const EventSource) void {
-        self.removed = source;
-    }
-};
-
 test "close unregisters" {
     var queue = try platform.EventQueue.init();
     defer queue.close() catch {};
-    var recorder: Recorder = .{};
+    var recorder: utils.Recorder = .{};
 
     var listener = try platform.TcpListener.init(utils.localhost);
     try queue.eventQueue.register(&listener);

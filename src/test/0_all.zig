@@ -20,5 +20,6 @@ comptime {
         _ = @import("tcp/TcpListener.zig");
         _ = @import("tcp/TcpListenerQueue.zig");
         _ = @import("tcp/TcpSocket.zig");
+        _ = @import("tcp/TcpSocketQueue.zig");
     }
 }
