@@ -1,13 +1,11 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
-const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig");
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
-const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
 const check = utils.check;
@@ -64,27 +62,13 @@ pub fn setReadCallback(self: *DarwinUdpSocket, callback: *UdpCallback) void {
 }
 
 pub fn add(self: *DarwinUdpSocket, queue: *EventQueue) EventQueue.Error!void {
-    self.changeRead(queue, sys.EV.ADD) catch return error.Unexpected;
+    utils.changeRead(queue, self.socket, &self.source, sys.EV.ADD) catch return error.Unexpected;
     self.queue = queue;
 }
 
 pub fn remove(self: *DarwinUdpSocket, queue: *EventQueue) void {
-    self.changeRead(queue, sys.EV.DELETE) catch {};
+    utils.changeRead(queue, self.socket, &self.source, sys.EV.DELETE) catch {};
     self.queue = null;
-}
-
-fn changeRead(self: *DarwinUdpSocket, queue: *EventQueue, flags: u16) !void {
-    const changes = [_]sys.Kevent{.{
-        .ident = @intCast(self.socket),
-        .filter = sys.READ.FILTER,
-        .flags = flags,
-        .fflags = 0,
-        .data = 0,
-        .udata = &self.source,
-    }};
-    // Safe, because macOS sockets are only ever used with a macOS queue.
-    const kq = downcast(DarwinEventQueue, queue).kq;
-    try check(sys.kevent(kq, &changes, changes.len, null, 0, null));
 }
 
 pub fn onEvent(self: *DarwinUdpSocket, event: *const Event) void {

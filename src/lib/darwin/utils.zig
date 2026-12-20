@@ -1,5 +1,9 @@
 const sys = @import("sys.zig");
+const DarwinEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig");
+const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
+const downcast = @import("../polymorphism/downcast.zig").downcast;
 const SocketAddress = @import("../SocketAddress.zig");
 
 pub inline fn toEvent(kevent: *const sys.Kevent) *const Event {
@@ -8,6 +12,21 @@ pub inline fn toEvent(kevent: *const sys.Kevent) *const Event {
 
 pub inline fn toKevent(event: *const Event) *const sys.Kevent {
     return @ptrCast(event);
+}
+
+/// Adds or removes the read event of `fd`, depending on `flags`. The loop calls `source` for it.
+pub fn changeRead(queue: *EventQueue, fd: i32, source: *EventSource, flags: u16) !void {
+    const changes = [_]sys.Kevent{.{
+        .ident = @intCast(fd),
+        .filter = sys.READ.FILTER,
+        .flags = flags,
+        .fflags = 0,
+        .data = 0,
+        .udata = source,
+    }};
+    // Safe, because macOS sockets are only ever used with a macOS queue.
+    const kq = downcast(DarwinEventQueue, queue).kq;
+    try check(sys.kevent(kq, &changes, changes.len, null, 0, null));
 }
 
 pub fn setNonblocking(fd: i32) !void {
