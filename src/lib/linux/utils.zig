@@ -16,11 +16,20 @@ pub inline fn toEpollEvent(event: *const Event) *const sys.EpollEvent {
 
 /// Asks for the read event of `fd`. The loop calls `source` for it.
 pub fn addRead(queue: *EventQueue, fd: i32, source: *EventSource) EventQueue.Error!void {
-    const event: sys.EpollEvent = .{ .events = sys.EPOLL.IN, .data = @intFromPtr(source) };
-    if (sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_ADD, fd, &event) == -1) return error.Unexpected;
+    try control(queue, sys.EPOLL.CTL_ADD, fd, source, sys.EPOLL.IN);
 }
 
-/// Stops all events of `fd`, because epoll has one registration for each FD.
+/// Replaces the events asked for, because epoll has one registration for each FD.
+pub fn setEvents(queue: *EventQueue, fd: i32, source: *EventSource, events: u32) EventQueue.Error!void {
+    try control(queue, sys.EPOLL.CTL_MOD, fd, source, events);
+}
+
+fn control(queue: *EventQueue, operation: c_int, fd: i32, source: *EventSource, events: u32) EventQueue.Error!void {
+    const event: sys.EpollEvent = .{ .events = events, .data = @intFromPtr(source) };
+    if (sys.epoll_ctl(epfdOf(queue), operation, fd, &event) == -1) return error.Unexpected;
+}
+
+/// Stops all events of `fd`.
 pub fn remove(queue: *EventQueue, fd: i32) void {
     _ = sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_DEL, fd, null);
 }

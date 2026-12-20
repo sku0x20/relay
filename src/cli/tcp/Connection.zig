@@ -27,9 +27,12 @@ pub fn onReadable(self: *Connection, socket: *TcpSocket) void {
         error.Again => 0,
         error.Closed, error.Unexpected => return self.end("connection lost"),
     };
-    // TODO: keep the rest and write it when there is room, once the socket can tell us.
+    // TODO: keep the rest for `onWritable`, once reading can be paused until then.
     if (written < len) self.end("client reads too slowly");
 }
+
+// Never called, because the connection ends when a write falls short.
+pub fn onWritable(_: *Connection, _: *TcpSocket) void {}
 
 fn end(self: *Connection, reason: []const u8) void {
     std.log.info("{s}", .{reason});

@@ -34,6 +34,8 @@ pub fn read(self: *TcpSocket, data: []u8) Error!usize {
 
 /// Returns how many bytes were taken, which can be fewer than `data` has. The caller keeps the rest and retries.
 /// Nonblocking: `error.Again` means there was no room for any of it.
+/// In both cases `onWritable` is called once when there is room again. For that, the socket must be registered with
+/// a queue when this is called, and unregistering it cancels the call.
 pub fn write(self: *TcpSocket, data: []const u8) Error!usize {
     return self.vtable.write(self, data);
 }

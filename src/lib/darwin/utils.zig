@@ -16,9 +16,18 @@ pub inline fn toKevent(event: *const Event) *const sys.Kevent {
 
 /// Adds or removes the read event of `fd`, depending on `flags`. The loop calls `source` for it.
 pub fn changeRead(queue: *EventQueue, fd: i32, source: *EventSource, flags: u16) !void {
+    try change(queue, fd, source, sys.READ.FILTER, flags);
+}
+
+/// The same as `changeRead`, for the write event.
+pub fn changeWrite(queue: *EventQueue, fd: i32, source: *EventSource, flags: u16) !void {
+    try change(queue, fd, source, sys.WRITE.FILTER, flags);
+}
+
+fn change(queue: *EventQueue, fd: i32, source: *EventSource, filter: i16, flags: u16) !void {
     const changes = [_]sys.Kevent{.{
         .ident = @intCast(fd),
-        .filter = sys.READ.FILTER,
+        .filter = filter,
         .flags = flags,
         .fflags = 0,
         .data = 0,

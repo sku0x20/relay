@@ -27,11 +27,21 @@ pub fn read(self: *const DarwinTcpSocket, data: []u8) TcpSocket.Error!usize {
     return @intCast(n);
 }
 
-pub fn write(self: *const DarwinTcpSocket, data: []const u8) TcpSocket.Error!usize {
+pub fn write(self: *DarwinTcpSocket, data: []const u8) TcpSocket.Error!usize {
     // Without NOSIGNAL, writing to a peer that is gone kills the whole process.
     const n = sys.send(self.socket, data.ptr, data.len, sys.MSG.NOSIGNAL);
-    try check(n);
+    check(n) catch |err| {
+        if (err == error.Again) try self.awaitRoom();
+        return err;
+    };
+    if (n < data.len) try self.awaitRoom();
     return @intCast(n);
+}
+
+// Only once, because a socket is writable almost all the time and the loop would spin.
+fn awaitRoom(self: *DarwinTcpSocket) TcpSocket.Error!void {
+    const queue = self.queue orelse return;
+    utils.changeWrite(queue, self.socket, &self.source, sys.EV.ADD | sys.EV.ONESHOT) catch return error.Unexpected;
 }
 
 pub fn setKeepAlive(self: *const DarwinTcpSocket, keepAlive: KeepAlive) TcpSocket.Error!void {
@@ -52,13 +62,17 @@ pub fn add(self: *DarwinTcpSocket, queue: *EventQueue) EventQueue.Error!void {
 
 pub fn remove(self: *DarwinTcpSocket, queue: *EventQueue) void {
     utils.changeRead(queue, self.socket, &self.source, sys.EV.DELETE) catch {};
+    // Fails when no write is waiting for room, which is fine.
+    utils.changeWrite(queue, self.socket, &self.source, sys.EV.DELETE) catch {};
     self.queue = null;
 }
 
-pub fn onEvent(self: *DarwinTcpSocket, _: *const Event) void {
+pub fn onEvent(self: *DarwinTcpSocket, event: *const Event) void {
     // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
     // because the kernel reports the socket again until its bytes are read.
-    self.callback.?.onReadable(self);
+    const callback = self.callback.?;
+    if (utils.toKevent(event).filter == sys.WRITE.FILTER) return callback.onWritable(self);
+    callback.onReadable(self);
 }
 
 pub fn close(self: *DarwinTcpSocket) TcpSocket.Error!void {

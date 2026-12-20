@@ -128,6 +128,7 @@ pub const EV = struct {
     pub const DELETE: u16 = 0x0002; // EV_DELETE
     pub const ENABLE: u16 = 0x0004; // EV_ENABLE
     pub const DISABLE: u16 = 0x0008; // EV_DISABLE
+    pub const ONESHOT: u16 = 0x0010; // EV_ONESHOT
     pub const CLEAR: u16 = 0x0020; // EV_CLEAR
     pub const ERROR: u16 = 0x4000; // EV_ERROR
     pub const EOF: u16 = 0x8000; // EV_EOF

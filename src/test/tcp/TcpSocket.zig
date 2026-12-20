@@ -104,7 +104,7 @@ fn readWait(socket: *const TcpSocket, data: []u8) !usize {
 }
 
 // The first write still succeeds, because the kernel only learns from the reply to it that the peer is gone.
-fn writeUntilError(socket: *const TcpSocket) !void {
+fn writeUntilError(socket: *TcpSocket) !void {
     for (0..100) |_| {
         _ = try socket.write("hi");
         try testing.io.sleep(.fromMilliseconds(1), .awake);

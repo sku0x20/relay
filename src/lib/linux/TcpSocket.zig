@@ -16,6 +16,8 @@ tcpSocket: TcpSocket = implement(LinuxTcpSocket, TcpSocket),
 source: EventSource = implement(LinuxTcpSocket, EventSource),
 callback: ?*TcpCallback = null,
 queue: ?*EventQueue = null,
+// A `write` did not take everything, and `onWritable` has not been called for it yet.
+awaitsRoom: bool = false,
 
 pub fn setCallback(self: *LinuxTcpSocket, callback: *TcpCallback) void {
     self.callback = callback;
@@ -27,11 +29,24 @@ pub fn read(self: *const LinuxTcpSocket, data: []u8) TcpSocket.Error!usize {
     return @intCast(n);
 }
 
-pub fn write(self: *const LinuxTcpSocket, data: []const u8) TcpSocket.Error!usize {
+pub fn write(self: *LinuxTcpSocket, data: []const u8) TcpSocket.Error!usize {
     // Without NOSIGNAL, writing to a peer that is gone kills the whole process.
     const n = sys.send(self.socket, data.ptr, data.len, sys.MSG.NOSIGNAL);
-    try check(n);
+    check(n) catch |err| {
+        if (err == error.Again) try self.setAwaitsRoom(true);
+        return err;
+    };
+    if (n < data.len) try self.setAwaitsRoom(true);
     return @intCast(n);
+}
+
+// Asks for OUT only while needed, because a socket is writable almost all the time and the loop would spin.
+fn setAwaitsRoom(self: *LinuxTcpSocket, awaitsRoom: bool) EventQueue.Error!void {
+    const queue = self.queue orelse return;
+    if (self.awaitsRoom == awaitsRoom) return;
+    const events = if (awaitsRoom) sys.EPOLL.IN | sys.EPOLL.OUT else sys.EPOLL.IN;
+    try utils.setEvents(queue, self.socket, &self.source, events);
+    self.awaitsRoom = awaitsRoom;
 }
 
 pub fn setKeepAlive(self: *const LinuxTcpSocket, keepAlive: KeepAlive) TcpSocket.Error!void {
@@ -53,14 +68,21 @@ pub fn add(self: *LinuxTcpSocket, queue: *EventQueue) EventQueue.Error!void {
 pub fn remove(self: *LinuxTcpSocket, queue: *EventQueue) void {
     utils.remove(queue, self.socket);
     self.queue = null;
+    self.awaitsRoom = false;
 }
 
-// Does not look at what the event says. Only IN is asked for, but epoll can report an error as well,
-// and then `read` is what returns it.
-pub fn onEvent(self: *LinuxTcpSocket, _: *const Event) void {
+// epoll reports readable and writable as one event, but this calls only one of the two, because the callback may free
+// the socket. If it is readable as well, the next wait reports that again.
+// Everything that is not OUT counts as readable: epoll can also report an error, and then `read` is what returns it.
+pub fn onEvent(self: *LinuxTcpSocket, event: *const Event) void {
     // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
     // because the kernel reports the socket again until its bytes are read.
-    self.callback.?.onReadable(self);
+    const callback = self.callback.?;
+    if (utils.toEpollEvent(event).events & sys.EPOLL.OUT == 0) return callback.onReadable(self);
+
+    // Before the callback, because a `write` in there can ask for it again.
+    self.setAwaitsRoom(false) catch {};
+    callback.onWritable(self);
 }
 
 pub fn close(self: *LinuxTcpSocket) TcpSocket.Error!void {
