@@ -21,7 +21,7 @@ pub fn onAcceptable(self: *Server, listener: *TcpListener) void {
         switch (err) {
             // Nobody is waiting any more, for example because the client left.
             error.Again => {},
-            // TODO: on Linux the client keeps waiting, so the loop spins until a connection closes (issue #2).
+            // The listener has dropped the client.
             error.NoFds => {},
             else => std.log.warn("cannot accept client", .{}),
         }

@@ -73,3 +73,41 @@ test "close unregisters" {
 
     try testing.expectEqual(&listener.source, recorder.removed);
 }
+
+test "client dropped when no FD left" {
+    var queue = try platform.EventQueue.init();
+    defer queue.close() catch {};
+    var loop = EventLoop.init(&queue);
+
+    var listener = try platform.TcpListener.init(utils.localhost);
+    defer listener.deinit();
+    try queue.eventQueue.register(&listener);
+
+    const client = try utils.connect(listener.address);
+    defer _ = sys.close(client);
+    var events: [1]Event = undefined;
+    try testing.expectEqual(1, try queue.eventQueue.wait(&events, 1000, &loop));
+
+    const limit = try blockFds();
+    defer _ = sys.setrlimit(sys.RLIMIT.NOFILE, &limit);
+
+    var socket: platform.TcpSocket = .{};
+    try testing.expectError(error.NoFds, listener.tcpListener.accept(&socket));
+    try testing.expectEqual(0, try queue.eventQueue.wait(&events, 100, &loop));
+    // Dropping the client may not leave an FD free, because the next client could not be dropped then.
+    try testing.expectEqual(-1, sys.socket(sys.AF.INET, sys.SOCK.STREAM, 0));
+}
+
+// Lowers the limit so that no new FD can be opened, and returns the old one. Open FDs keep working.
+fn blockFds() !sys.Rlimit {
+    var limit: sys.Rlimit = undefined;
+    try testing.expectEqual(0, sys.getrlimit(sys.RLIMIT.NOFILE, &limit));
+
+    // The kernel always hands out the lowest free number, and refuses numbers from the limit on.
+    const lowestFree = sys.socket(sys.AF.INET, sys.SOCK.STREAM, 0);
+    try testing.expect(lowestFree >= 0);
+    _ = sys.close(lowestFree);
+
+    try testing.expectEqual(0, sys.setrlimit(sys.RLIMIT.NOFILE, &.{ .cur = @intCast(lowestFree), .max = limit.max }));
+    return limit;
+}

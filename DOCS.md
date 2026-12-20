@@ -64,6 +64,21 @@ If there is nothing to do for an event, still give it a source, with an `onEvent
 
 The kernel keeps the pointer, so a source may not move or be freed until it is unregistered.
 
+# Running out of FDs
+
+`accept` returns `error.NoFds` when the process, or the whole system, has too many files open. **The client that was waiting is dropped:** it connects, and is disconnected right away. This is the same on every platform. There is nothing to clean up, and the listener accepts clients again as soon as an FD is free.
+
+Dropping the client keeps the loop from spinning. A client that keeps waiting makes the kernel report the listener again at once, so the loop would use a full CPU core until an FD is free.
+
+How it works:
+
+- **macOS:** the kernel drops the client itself when `accept` fails.
+- **Linux:** the kernel keeps the client waiting, and the only way to drop it is to accept it, which needs an FD. So `LinuxTcpListener` keeps a spare one. It closes the spare, accepts the client, closes it, and opens the spare again. This costs one extra FD for each listener.
+
+On Linux, another thread or process can take the FD before the spare is open again. Until the listener gets a new spare, clients are not dropped but keep waiting, and the loop spins until an FD is free.
+
+If you write your own `TcpListener`, drop the client as well before you return `error.NoFds`.
+
 # Closing a socket
 
 `close` can be called from any thread. Once it returns, the loop no longer uses the socket, so it can be freed.

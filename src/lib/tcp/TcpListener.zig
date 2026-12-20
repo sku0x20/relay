@@ -26,8 +26,8 @@ pub fn setCallback(self: *TcpListener, callback: anytype) void {
 /// It must not hold an open connection already, because that one would be overwritten and never closed.
 /// On an error, `socket` is left as is.
 /// Nonblocking: `error.Again` means nobody is waiting.
-/// `error.NoFds` means the process or the system has too many files open. macOS drops the client then, but Linux
-/// keeps it waiting, so the loop reports the listener again at once, until an FD is free.
+/// `error.NoFds` means the process or the system has too many files open. The client is dropped then,
+/// because a client that keeps waiting would make the loop spin.
 pub fn accept(self: *TcpListener, socket: anytype) Error!void {
     return self.vtable.accept(self, upcast(TcpSocket, socket));
 }
