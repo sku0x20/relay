@@ -6,7 +6,7 @@ const TcpListener = @This();
 
 vtable: *const VTable,
 
-pub const Error = error{ Again, Unexpected };
+pub const Error = error{ Again, NoFds, Unexpected };
 
 pub const VTable = struct {
     setCallback: *const fn (self: *TcpListener, callback: *TcpListenerCallback) void,
@@ -24,7 +24,10 @@ pub fn setCallback(self: *TcpListener, callback: anytype) void {
 
 /// Puts the next waiting connection into `socket`, which is a pointer to a `TcpSocket`, or to a struct that implements it.
 /// It must not hold an open connection already, because that one would be overwritten and never closed.
-/// Nonblocking: `error.Again` means nobody is waiting, and `socket` is left as is.
+/// On an error, `socket` is left as is.
+/// Nonblocking: `error.Again` means nobody is waiting.
+/// `error.NoFds` means the process or the system has too many files open. macOS drops the client then, but Linux
+/// keeps it waiting, so the loop reports the listener again at once, until an FD is free.
 pub fn accept(self: *TcpListener, socket: anytype) Error!void {
     return self.vtable.accept(self, upcast(TcpSocket, socket));
 }

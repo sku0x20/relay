@@ -18,8 +18,13 @@ pub fn onAcceptable(self: *Server, listener: *TcpListener) void {
     connection.* = .{ .gpa = self.gpa };
     self.open(connection, listener) catch |err| {
         connection.destroy();
-        // Again means nobody is waiting any more, for example because the client left.
-        if (err != error.Again) std.log.warn("cannot accept client", .{});
+        switch (err) {
+            // Nobody is waiting any more, for example because the client left.
+            error.Again => {},
+            // TODO: on Linux the client keeps waiting, so the loop spins until a connection closes (issue #2).
+            error.NoFds => {},
+            else => std.log.warn("cannot accept client", .{}),
+        }
     };
 }
 

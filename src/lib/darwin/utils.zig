@@ -57,6 +57,7 @@ pub fn check(rc: anytype) !void {
         .BADF => error.BadF,
         .PIPE => error.Pipe,
         .AGAIN => error.Again,
+        .NFILE, .MFILE => error.NoFds,
         .ADDRINUSE => error.AddrInUse,
         .CONNRESET => error.ConnReset,
         .NOBUFS => error.NoBufs,

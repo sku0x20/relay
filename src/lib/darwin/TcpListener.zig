@@ -82,6 +82,7 @@ pub fn deinit(self: *DarwinTcpListener) void {
 fn listenerCheck(rc: anytype) TcpListener.Error!void {
     check(rc) catch |err| return switch (err) {
         error.Again => error.Again,
+        error.NoFds => error.NoFds,
         else => error.Unexpected,
     };
 }

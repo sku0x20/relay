@@ -23,6 +23,8 @@ pub extern "c" fn epoll_ctl(epfd: c_int, op: c_int, fd: c_int, event: ?*const Ep
 pub extern "c" fn epoll_wait(epfd: c_int, events: [*]EpollEvent, max_events: c_int, timeout_ms: c_int) c_int;
 pub extern "c" fn eventfd(initial: c_uint, flags: c_int) c_int;
 pub extern "c" fn signal(sig: c_int, handler: ?SIG.Handler) ?SIG.Handler;
+pub extern "c" fn getrlimit(resource: c_int, limit: *Rlimit) c_int;
+pub extern "c" fn setrlimit(resource: c_int, limit: *const Rlimit) c_int;
 pub extern "c" fn ualarm(usecs: c_uint, interval: c_uint) c_uint;
 
 // --- fcntl ---
@@ -33,6 +35,17 @@ pub const F = struct {
 
 pub const O = struct {
     pub const NONBLOCK: c_int = 0x800; // O_NONBLOCK
+};
+
+// --- Limits ---
+
+pub const Rlimit = extern struct {
+    cur: u64,
+    max: u64,
+};
+
+pub const RLIMIT = struct {
+    pub const NOFILE: c_int = 7; // RLIMIT_NOFILE
 };
 
 // --- Sockets ---
@@ -120,6 +133,8 @@ pub const E = enum(c_int) {
     BADF = 9,
     AGAIN = 11,
     EXIST = 17,
+    NFILE = 23,
+    MFILE = 24,
     PIPE = 32,
     ADDRINUSE = 98,
     CONNRESET = 104,

@@ -18,6 +18,8 @@ pub extern "c" fn getsockname(fd: c_int, addr: *anyopaque, len: *u32) c_int;
 pub extern "c" fn shutdown(fd: c_int, how: c_int) c_int;
 pub extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
 pub extern "c" fn signal(sig: c_int, handler: ?SIG.Handler) ?SIG.Handler;
+pub extern "c" fn getrlimit(resource: c_int, limit: *Rlimit) c_int;
+pub extern "c" fn setrlimit(resource: c_int, limit: *const Rlimit) c_int;
 pub extern "c" fn ualarm(usecs: c_uint, interval: c_uint) c_uint;
 pub extern "c" fn kevent(
     kq: c_int,
@@ -37,6 +39,17 @@ pub const F = struct {
 
 pub const O = struct {
     pub const NONBLOCK: c_int = 0x0004; // O_NONBLOCK
+};
+
+// --- Limits ---
+
+pub const Rlimit = extern struct {
+    cur: u64,
+    max: u64,
+};
+
+pub const RLIMIT = struct {
+    pub const NOFILE: c_int = 8; // RLIMIT_NOFILE
 };
 
 // --- Sockets ---
@@ -153,6 +166,8 @@ pub const E = enum(c_int) {
     NOENT = 2,
     INTR = 4,
     BADF = 9,
+    NFILE = 23,
+    MFILE = 24,
     PIPE = 32,
     AGAIN = 35,
     ADDRINUSE = 48,

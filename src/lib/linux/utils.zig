@@ -48,6 +48,7 @@ pub fn check(rc: anytype) !void {
     return switch (sys.errno(rc)) {
         .SUCCESS => {},
         .AGAIN => error.Again,
+        .NFILE, .MFILE => error.NoFds,
         .PIPE => error.Pipe,
         .ADDRINUSE => error.AddrInUse,
         .CONNRESET => error.ConnReset,
