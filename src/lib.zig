@@ -34,6 +34,13 @@ pub const polymorphism = struct {
     pub const upcast = @import("lib/polymorphism/upcast.zig");
 };
 
+pub const tcp = struct {
+    pub const TcpCallback = @import("lib/tcp/TcpCallback.zig");
+    pub const TcpListener = @import("lib/tcp/TcpListener.zig");
+    pub const TcpListenerCallback = @import("lib/tcp/TcpListenerCallback.zig");
+    pub const TcpSocket = @import("lib/tcp/TcpSocket.zig");
+};
+
 pub const udp = struct {
     pub const Datagram = @import("lib/udp/Datagram.zig");
     pub const UdpCallback = @import("lib/udp/UdpCallback.zig");
