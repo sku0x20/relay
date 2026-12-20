@@ -2,5 +2,6 @@
 
 comptime {
     _ = @import("sys_epoll.zig");
+    _ = @import("sys_tcp.zig");
     _ = @import("sys_udp.zig");
 }

@@ -23,6 +23,8 @@ pub const event = struct {
 
 pub const linux = struct {
     pub const EventQueue = @import("lib/linux/EventQueue.zig");
+    pub const TcpListener = @import("lib/linux/TcpListener.zig");
+    pub const TcpSocket = @import("lib/linux/TcpSocket.zig");
     pub const UdpSocket = @import("lib/linux/UdpSocket.zig");
     pub const event = @import("lib/linux/event.zig");
     pub const sys = @import("lib/linux/sys.zig");

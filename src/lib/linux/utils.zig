@@ -28,8 +28,11 @@ pub fn check(rc: anytype) !void {
     return switch (sys.errno(rc)) {
         .SUCCESS => {},
         .AGAIN => error.Again,
+        .PIPE => error.Pipe,
         .ADDRINUSE => error.AddrInUse,
+        .CONNRESET => error.ConnReset,
         .NOBUFS => error.NoBufs,
+        .TIMEDOUT => error.TimedOut,
         else => error.Unexpected,
     };
 }

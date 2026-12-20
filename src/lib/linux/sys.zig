@@ -6,6 +6,15 @@ pub extern "c" fn close(fd: c_int) c_int;
 pub extern "c" fn write(fd: c_int, buf: *const anyopaque, len: usize) isize;
 pub extern "c" fn socket(domain: c_int, kind: c_int, protocol: c_int) c_int;
 pub extern "c" fn bind(fd: c_int, addr: *const anyopaque, len: u32) c_int;
+pub extern "c" fn listen(fd: c_int, backlog: c_int) c_int;
+pub extern "c" fn accept(fd: c_int, addr: ?*anyopaque, len: ?*u32) c_int;
+pub extern "c" fn accept4(fd: c_int, addr: ?*anyopaque, len: ?*u32, flags: c_int) c_int;
+pub extern "c" fn connect(fd: c_int, addr: *const anyopaque, len: u32) c_int;
+pub extern "c" fn send(fd: c_int, buf: [*]const u8, len: usize, flags: c_int) isize;
+pub extern "c" fn recv(fd: c_int, buf: [*]u8, len: usize, flags: c_int) isize;
+pub extern "c" fn setsockopt(fd: c_int, level: c_int, name: c_int, value: *const anyopaque, len: u32) c_int;
+pub extern "c" fn getsockopt(fd: c_int, level: c_int, name: c_int, value: *anyopaque, len: *u32) c_int;
+pub extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
 pub extern "c" fn getsockname(fd: c_int, addr: *anyopaque, len: *u32) c_int;
 pub extern "c" fn sendto(fd: c_int, buf: [*]const u8, len: usize, flags: c_int, addr: *const anyopaque, addr_len: u32) isize;
 pub extern "c" fn recvfrom(fd: c_int, buf: [*]u8, len: usize, flags: c_int, addr: ?*anyopaque, addr_len: ?*u32) isize;
@@ -16,10 +25,38 @@ pub extern "c" fn eventfd(initial: c_uint, flags: c_int) c_int;
 pub extern "c" fn signal(sig: c_int, handler: ?SIG.Handler) ?SIG.Handler;
 pub extern "c" fn ualarm(usecs: c_uint, interval: c_uint) c_uint;
 
+// --- fcntl ---
+
+pub const F = struct {
+    pub const GETFL: c_int = 3; // F_GETFL
+};
+
+pub const O = struct {
+    pub const NONBLOCK: c_int = 0x800; // O_NONBLOCK
+};
+
 // --- Sockets ---
 
 pub const AF = struct {
     pub const INET: c_int = 2; // AF_INET
+};
+
+pub const SOL = struct {
+    pub const SOCKET: c_int = 1; // SOL_SOCKET
+};
+
+pub const SO = struct {
+    pub const KEEPALIVE: c_int = 9; // SO_KEEPALIVE
+};
+
+pub const IPPROTO = struct {
+    pub const TCP: c_int = 6; // IPPROTO_TCP
+};
+
+pub const TCP = struct {
+    pub const KEEPIDLE: c_int = 4; // TCP_KEEPIDLE
+    pub const KEEPINTVL: c_int = 5; // TCP_KEEPINTVL
+    pub const KEEPCNT: c_int = 6; // TCP_KEEPCNT
 };
 
 pub const INADDR = struct {
@@ -35,8 +72,16 @@ pub const SockaddrIn = extern struct {
 };
 
 pub const SOCK = struct {
+    pub const STREAM: c_int = 1; // SOCK_STREAM
     pub const DGRAM: c_int = 2; // SOCK_DGRAM
     pub const NONBLOCK: c_int = 0x800; // SOCK_NONBLOCK
+};
+
+/// Largest `listen` backlog: the kernel reads a negative one as a huge number and lowers it to `net.core.somaxconn`.
+pub const BACKLOG_MAX: c_int = -1;
+
+pub const MSG = struct {
+    pub const NOSIGNAL: c_int = 0x4000; // MSG_NOSIGNAL
 };
 
 // --- epoll ---
@@ -75,8 +120,11 @@ pub const E = enum(c_int) {
     BADF = 9,
     AGAIN = 11,
     EXIST = 17,
+    PIPE = 32,
     ADDRINUSE = 98,
+    CONNRESET = 104,
     NOBUFS = 105,
+    TIMEDOUT = 110,
     _,
 };
 

@@ -83,7 +83,7 @@ test "kernel has keepalive settings" {
 
     const fd = pair.socket.socket;
     try testing.expect(try optionOf(fd, sys.SOL.SOCKET, sys.SO.KEEPALIVE) != 0);
-    try testing.expectEqual(60, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPALIVE));
+    try testing.expectEqual(60, try optionOf(fd, sys.IPPROTO.TCP, platform.keepIdle));
     try testing.expectEqual(10, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPINTVL));
     try testing.expectEqual(3, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPCNT));
 }
