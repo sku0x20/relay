@@ -1,4 +1,5 @@
 const sys = @import("sys.zig");
+const utils = @import("utils.zig");
 const LinuxEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig");
 const EventQueue = @import("../event/EventQueue.zig");
@@ -9,6 +10,9 @@ const UdpCallback = @import("../udp/UdpCallback.zig");
 const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
+const check = utils.check;
+const fromSockaddr = utils.fromSockaddr;
+const toSockaddr = utils.toSockaddr;
 
 const LinuxUdpSocket = @This();
 
@@ -89,35 +93,11 @@ pub fn deinit(self: *LinuxUdpSocket) void {
     self.close() catch {};
 }
 
-inline fn toSockaddr(address: SocketAddress) sys.SockaddrIn {
-    return .{
-        .port = @byteSwap(address.port),
-        .addr = @byteSwap(address.addr),
-    };
-}
-
-inline fn fromSockaddr(addr: sys.SockaddrIn) SocketAddress {
-    return .{
-        .addr = @byteSwap(addr.addr),
-        .port = @byteSwap(addr.port),
-    };
-}
-
 fn udpCheck(rc: anytype) UdpSocket.Error!void {
     check(rc) catch |err| return switch (err) {
         error.Again => error.Again,
         // The network interface's queue is full. The socket is fine, so it must not look broken.
         error.NoBufs => error.Again,
-        else => error.Unexpected,
-    };
-}
-
-fn check(rc: anytype) !void {
-    return switch (sys.errno(rc)) {
-        .SUCCESS => {},
-        .AGAIN => error.Again,
-        .ADDRINUSE => error.AddrInUse,
-        .NOBUFS => error.NoBufs,
         else => error.Unexpected,
     };
 }
