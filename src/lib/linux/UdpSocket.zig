@@ -1,13 +1,11 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
-const LinuxEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig");
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
 const Datagram = @import("../udp/Datagram.zig");
 const UdpSocket = @import("../udp/UdpSocket.zig");
 const UdpCallback = @import("../udp/UdpCallback.zig");
-const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
 const check = utils.check;
@@ -61,19 +59,13 @@ pub fn setReadCallback(self: *LinuxUdpSocket, callback: *UdpCallback) void {
 }
 
 pub fn add(self: *LinuxUdpSocket, queue: *EventQueue) EventQueue.Error!void {
-    const event: sys.EpollEvent = .{ .events = sys.EPOLL.IN, .data = @intFromPtr(&self.source) };
-    if (sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_ADD, self.socket, &event) == -1) return error.Unexpected;
+    try utils.addRead(queue, self.socket, &self.source);
     self.queue = queue;
 }
 
 pub fn remove(self: *LinuxUdpSocket, queue: *EventQueue) void {
-    _ = sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_DEL, self.socket, null);
+    utils.remove(queue, self.socket);
     self.queue = null;
-}
-
-fn epfdOf(queue: *EventQueue) i32 {
-    // Safe, because Linux sockets are only ever used with a Linux queue.
-    return downcast(LinuxEventQueue, queue).epfd;
 }
 
 // Does not look at what the event says. Only IN is asked for, but epoll can report an error as well,

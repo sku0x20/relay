@@ -1,5 +1,9 @@
 const sys = @import("sys.zig");
+const LinuxEventQueue = @import("EventQueue.zig");
 const Event = @import("../event/Event.zig");
+const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
+const downcast = @import("../polymorphism/downcast.zig").downcast;
 const SocketAddress = @import("../SocketAddress.zig");
 
 pub inline fn toEvent(epollEvent: *const sys.EpollEvent) *const Event {
@@ -8,6 +12,22 @@ pub inline fn toEvent(epollEvent: *const sys.EpollEvent) *const Event {
 
 pub inline fn toEpollEvent(event: *const Event) *const sys.EpollEvent {
     return @ptrCast(event);
+}
+
+/// Asks for the read event of `fd`. The loop calls `source` for it.
+pub fn addRead(queue: *EventQueue, fd: i32, source: *EventSource) EventQueue.Error!void {
+    const event: sys.EpollEvent = .{ .events = sys.EPOLL.IN, .data = @intFromPtr(source) };
+    if (sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_ADD, fd, &event) == -1) return error.Unexpected;
+}
+
+/// Stops all events of `fd`, because epoll has one registration for each FD.
+pub fn remove(queue: *EventQueue, fd: i32) void {
+    _ = sys.epoll_ctl(epfdOf(queue), sys.EPOLL.CTL_DEL, fd, null);
+}
+
+fn epfdOf(queue: *EventQueue) i32 {
+    // Safe, because Linux sockets are only ever used with a Linux queue.
+    return downcast(LinuxEventQueue, queue).epfd;
 }
 
 pub inline fn toSockaddr(address: SocketAddress) sys.SockaddrIn {
