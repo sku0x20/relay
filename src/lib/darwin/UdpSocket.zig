@@ -10,6 +10,9 @@ const UdpCallback = @import("../udp/UdpCallback.zig");
 const downcast = @import("../polymorphism/downcast.zig").downcast;
 const implement = @import("../polymorphism/implement.zig").implement;
 const SocketAddress = @import("../SocketAddress.zig");
+const check = utils.check;
+const fromSockaddr = utils.fromSockaddr;
+const toSockaddr = utils.toSockaddr;
 
 const DarwinUdpSocket = @This();
 
@@ -25,9 +28,7 @@ pub fn init(socketAddress: SocketAddress) !DarwinUdpSocket {
     try check(socket);
     errdefer _ = sys.close(socket);
 
-    const flags = sys.fcntl(socket, sys.F.GETFL);
-    try check(flags);
-    try check(sys.fcntl(socket, sys.F.SETFL, flags | sys.O.NONBLOCK));
+    try utils.setNonblocking(socket);
 
     var addr = toSockaddr(socketAddress);
     var len: u32 = @sizeOf(sys.SockaddrIn);
@@ -110,32 +111,4 @@ pub fn close(self: *DarwinUdpSocket) UdpSocket.Error!void {
 
 pub fn deinit(self: *DarwinUdpSocket) void {
     self.close() catch {};
-}
-
-inline fn toSockaddr(address: SocketAddress) sys.SockaddrIn {
-    return .{
-        .port = @byteSwap(address.port),
-        .addr = @byteSwap(address.addr),
-    };
-}
-
-inline fn fromSockaddr(addr: sys.SockaddrIn) SocketAddress {
-    return .{
-        .addr = @byteSwap(addr.addr),
-        .port = @byteSwap(addr.port),
-    };
-}
-
-fn check(rc: anytype) !void {
-    return switch (sys.errno(rc)) {
-        .SUCCESS => {},
-        .NOENT => error.NoEnt,
-        .INTR => error.Intr,
-        .BADF => error.BadF,
-        .PIPE => error.Pipe,
-        .AGAIN => error.Again,
-        .ADDRINUSE => error.AddrInUse,
-        .NOBUFS => error.NoBufs,
-        _ => error.Unexpected,
-    };
 }
