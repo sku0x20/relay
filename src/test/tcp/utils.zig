@@ -1,0 +1,36 @@
+const std = @import("std");
+const testing = std.testing;
+const platform = @import("../platform.zig").platform;
+const sys = platform.sys;
+
+const TcpListener = platform.TcpListener;
+const TcpSocket = platform.TcpSocket;
+const SocketAddress = @import("../../lib/SocketAddress.zig");
+
+pub const localhost: SocketAddress = .{
+    .addr = 0x7f000001,
+    .port = 0,
+};
+
+/// Returns the FD of a blocking client, because `TcpSocket` cannot connect by itself yet.
+pub fn connect(address: SocketAddress) !i32 {
+    const client = sys.socket(sys.AF.INET, sys.SOCK.STREAM, 0);
+    try testing.expect(client >= 0);
+    errdefer _ = sys.close(client);
+
+    const addr: sys.SockaddrIn = .{
+        .port = std.mem.nativeToBig(u16, address.port),
+        .addr = std.mem.nativeToBig(u32, address.addr),
+    };
+    try testing.expectEqual(0, sys.connect(client, &addr, @sizeOf(sys.SockaddrIn)));
+    return client;
+}
+
+// The client can be connected a moment before the listener has the connection.
+pub fn acceptWait(listener: *const TcpListener, socket: *TcpSocket) !void {
+    for (0..100) |_| {
+        if (listener.accept(&socket.tcpSocket)) |_| return else |err| if (err != error.Again) return err;
+        try testing.io.sleep(.fromMilliseconds(1), .awake);
+    }
+    return error.Timeout;
+}

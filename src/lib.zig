@@ -6,6 +6,7 @@ pub const platform = @import("lib/platform.zig");
 pub const darwin = struct {
     pub const EventQueue = @import("lib/darwin/EventQueue.zig");
     pub const TcpListener = @import("lib/darwin/TcpListener.zig");
+    pub const TcpSocket = @import("lib/darwin/TcpSocket.zig");
     pub const UdpSocket = @import("lib/darwin/UdpSocket.zig");
     pub const event = @import("lib/darwin/event.zig");
     pub const sys = @import("lib/darwin/sys.zig");

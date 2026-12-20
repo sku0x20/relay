@@ -39,6 +39,7 @@ pub fn check(rc: anytype) !void {
         .PIPE => error.Pipe,
         .AGAIN => error.Again,
         .ADDRINUSE => error.AddrInUse,
+        .CONNRESET => error.ConnReset,
         .NOBUFS => error.NoBufs,
         _ => error.Unexpected,
     };

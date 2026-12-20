@@ -1,15 +1,16 @@
 const TcpListenerCallback = @import("TcpListenerCallback.zig");
+const TcpSocket = @import("TcpSocket.zig");
 const upcast = @import("../polymorphism/upcast.zig").upcast;
 
 const TcpListener = @This();
 
 vtable: *const VTable,
 
-pub const Error = error{Unexpected};
+pub const Error = error{ Again, Unexpected };
 
-// There is no `accept` here, because it returns the platform's own socket type.
 pub const VTable = struct {
     setCallback: *const fn (self: *TcpListener, callback: *TcpListenerCallback) void,
+    accept: *const fn (self: *TcpListener, socket: *TcpSocket) Error!void,
     close: *const fn (self: *TcpListener) Error!void,
     deinit: *const fn (self: *TcpListener) void,
 };
@@ -19,6 +20,13 @@ pub const VTable = struct {
 /// The listener keeps a pointer to it, so it may not move until the listener is closed.
 pub fn setCallback(self: *TcpListener, callback: anytype) void {
     self.vtable.setCallback(self, upcast(TcpListenerCallback, callback));
+}
+
+/// Puts the next waiting connection into `socket`, which is a pointer to a `TcpSocket`, or to a struct that implements it.
+/// It must not hold an open connection already, because that one would be overwritten and never closed.
+/// Nonblocking: `error.Again` means nobody is waiting, and `socket` is left as is.
+pub fn accept(self: *TcpListener, socket: anytype) Error!void {
+    return self.vtable.accept(self, upcast(TcpSocket, socket));
 }
 
 pub fn close(self: *TcpListener) Error!void {

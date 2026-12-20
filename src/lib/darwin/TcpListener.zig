@@ -1,5 +1,9 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
+const DarwinTcpSocket = @import("TcpSocket.zig");
+const TcpListener = @import("../tcp/TcpListener.zig");
+const TcpSocket = @import("../tcp/TcpSocket.zig");
+const downcast = @import("../polymorphism/downcast.zig").downcast;
 const SocketAddress = @import("../SocketAddress.zig");
 const check = utils.check;
 
@@ -28,12 +32,15 @@ pub fn init(socketAddress: SocketAddress) !DarwinTcpListener {
     };
 }
 
-/// Returns the FD of the next waiting connection, which the caller must close.
-/// Nonblocking: `error.Again` means nobody is waiting.
-pub fn accept(self: *const DarwinTcpListener) !i32 {
+// On macOS the accepted socket is nonblocking already, because it copies that from the listener.
+pub fn accept(self: *const DarwinTcpListener, socket: *TcpSocket) TcpListener.Error!void {
     const connection = sys.accept(self.socket, null, null);
-    try check(connection);
-    return connection;
+    check(connection) catch |err| return switch (err) {
+        error.Again => error.Again,
+        else => error.Unexpected,
+    };
+    // Safe, because macOS listeners are only ever used with macOS sockets.
+    downcast(DarwinTcpSocket, socket).socket = connection;
 }
 
 pub fn close(self: *DarwinTcpListener) !void {
