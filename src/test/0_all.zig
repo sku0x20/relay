@@ -18,6 +18,7 @@ comptime {
 
         // Shared by all platforms, but only macOS has the implementations so far.
         _ = @import("tcp/TcpListener.zig");
+        _ = @import("tcp/TcpListenerQueue.zig");
         _ = @import("tcp/TcpSocket.zig");
     }
 }

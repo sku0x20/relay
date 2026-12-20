@@ -27,9 +27,9 @@ pub fn connect(address: SocketAddress) !i32 {
 }
 
 // The client can be connected a moment before the listener has the connection.
-pub fn acceptWait(listener: *const TcpListener, socket: *TcpSocket) !void {
+pub fn acceptWait(listener: *TcpListener, socket: *TcpSocket) !void {
     for (0..100) |_| {
-        if (listener.accept(&socket.tcpSocket)) |_| return else |err| if (err != error.Again) return err;
+        if (listener.tcpListener.accept(socket)) |_| return else |err| if (err != error.Again) return err;
         try testing.io.sleep(.fromMilliseconds(1), .awake);
     }
     return error.Timeout;

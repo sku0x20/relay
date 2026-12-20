@@ -8,15 +8,15 @@ const TcpSocket = platform.TcpSocket;
 
 test "Again when nobody connected" {
     var listener = try TcpListener.init(utils.localhost);
-    defer listener.close() catch {};
+    defer listener.deinit();
 
     var socket: TcpSocket = .{};
-    try testing.expectError(error.Again, listener.accept(&socket.tcpSocket));
+    try testing.expectError(error.Again, listener.tcpListener.accept(&socket));
 }
 
 test "accepts connected client" {
     var listener = try TcpListener.init(utils.localhost);
-    defer listener.close() catch {};
+    defer listener.deinit();
 
     const client = try utils.connect(listener.address);
     defer _ = platform.sys.close(client);

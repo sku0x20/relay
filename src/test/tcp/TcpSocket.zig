@@ -14,7 +14,7 @@ const Pair = struct {
 
     fn init() !Pair {
         var listener = try TcpListener.init(utils.localhost);
-        defer listener.close() catch {};
+        defer listener.deinit();
 
         const client = try utils.connect(listener.address);
         errdefer _ = sys.close(client);
