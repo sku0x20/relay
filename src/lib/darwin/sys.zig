@@ -13,6 +13,7 @@ pub extern "c" fn listen(fd: c_int, backlog: c_int) c_int;
 pub extern "c" fn accept(fd: c_int, addr: ?*anyopaque, len: ?*u32) c_int;
 pub extern "c" fn connect(fd: c_int, addr: *const anyopaque, len: u32) c_int;
 pub extern "c" fn setsockopt(fd: c_int, level: c_int, name: c_int, value: *const anyopaque, len: u32) c_int;
+pub extern "c" fn getsockopt(fd: c_int, level: c_int, name: c_int, value: *anyopaque, len: *u32) c_int;
 pub extern "c" fn getsockname(fd: c_int, addr: *anyopaque, len: *u32) c_int;
 pub extern "c" fn shutdown(fd: c_int, how: c_int) c_int;
 pub extern "c" fn fcntl(fd: c_int, cmd: c_int, ...) c_int;
@@ -51,6 +52,17 @@ pub const SOL = struct {
 
 pub const SO = struct {
     pub const REUSEADDR: c_int = 0x0004; // SO_REUSEADDR
+    pub const KEEPALIVE: c_int = 0x0008; // SO_KEEPALIVE
+};
+
+pub const IPPROTO = struct {
+    pub const TCP: c_int = 6; // IPPROTO_TCP
+};
+
+pub const TCP = struct {
+    pub const KEEPALIVE: c_int = 0x10; // TCP_KEEPALIVE
+    pub const KEEPINTVL: c_int = 0x101; // TCP_KEEPINTVL
+    pub const KEEPCNT: c_int = 0x102; // TCP_KEEPCNT
 };
 
 pub const INADDR = struct {
@@ -146,6 +158,7 @@ pub const E = enum(c_int) {
     ADDRINUSE = 48,
     CONNRESET = 54,
     NOBUFS = 55,
+    TIMEDOUT = 60,
     _,
 };
 

@@ -60,6 +60,7 @@ pub fn check(rc: anytype) !void {
         .ADDRINUSE => error.AddrInUse,
         .CONNRESET => error.ConnReset,
         .NOBUFS => error.NoBufs,
+        .TIMEDOUT => error.TimedOut,
         _ => error.Unexpected,
     };
 }

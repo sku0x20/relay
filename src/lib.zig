@@ -36,6 +36,7 @@ pub const polymorphism = struct {
 };
 
 pub const tcp = struct {
+    pub const KeepAlive = @import("lib/tcp/KeepAlive.zig");
     pub const TcpCallback = @import("lib/tcp/TcpCallback.zig");
     pub const TcpListener = @import("lib/tcp/TcpListener.zig");
     pub const TcpListenerCallback = @import("lib/tcp/TcpListenerCallback.zig");

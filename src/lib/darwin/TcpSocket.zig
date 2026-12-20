@@ -3,6 +3,7 @@ const utils = @import("utils.zig");
 const Event = @import("../event/Event.zig");
 const EventQueue = @import("../event/EventQueue.zig");
 const EventSource = @import("../event/EventSource.zig");
+const KeepAlive = @import("../tcp/KeepAlive.zig");
 const TcpCallback = @import("../tcp/TcpCallback.zig");
 const TcpSocket = @import("../tcp/TcpSocket.zig");
 const implement = @import("../polymorphism/implement.zig").implement;
@@ -33,6 +34,17 @@ pub fn write(self: *const DarwinTcpSocket, data: []const u8) TcpSocket.Error!usi
     return @intCast(n);
 }
 
+pub fn setKeepAlive(self: *const DarwinTcpSocket, keepAlive: KeepAlive) TcpSocket.Error!void {
+    try self.setOption(sys.IPPROTO.TCP, sys.TCP.KEEPALIVE, keepAlive.idle);
+    try self.setOption(sys.IPPROTO.TCP, sys.TCP.KEEPINTVL, keepAlive.interval);
+    try self.setOption(sys.IPPROTO.TCP, sys.TCP.KEEPCNT, keepAlive.count);
+    try self.setOption(sys.SOL.SOCKET, sys.SO.KEEPALIVE, 1);
+}
+
+fn setOption(self: *const DarwinTcpSocket, level: c_int, name: c_int, value: c_int) TcpSocket.Error!void {
+    try check(sys.setsockopt(self.socket, level, name, &value, @sizeOf(c_int)));
+}
+
 pub fn add(self: *DarwinTcpSocket, queue: *EventQueue) EventQueue.Error!void {
     utils.changeRead(queue, self.socket, &self.source, sys.EV.ADD) catch return error.Unexpected;
     self.queue = queue;
@@ -61,7 +73,7 @@ pub fn deinit(self: *DarwinTcpSocket) void {
 fn check(rc: anytype) TcpSocket.Error!void {
     utils.check(rc) catch |err| return switch (err) {
         error.Again => error.Again,
-        error.Pipe, error.ConnReset => error.Closed,
+        error.Pipe, error.ConnReset, error.TimedOut => error.Closed,
         else => error.Unexpected,
     };
 }

@@ -1,3 +1,4 @@
+const KeepAlive = @import("KeepAlive.zig");
 const TcpCallback = @import("TcpCallback.zig");
 const upcast = @import("../polymorphism/upcast.zig").upcast;
 
@@ -12,6 +13,7 @@ pub const VTable = struct {
     setCallback: *const fn (self: *TcpSocket, callback: *TcpCallback) void,
     read: *const fn (self: *TcpSocket, data: []u8) Error!usize,
     write: *const fn (self: *TcpSocket, data: []const u8) Error!usize,
+    setKeepAlive: *const fn (self: *TcpSocket, keepAlive: KeepAlive) Error!void,
     close: *const fn (self: *TcpSocket) Error!void,
     deinit: *const fn (self: *TcpSocket) void,
 };
@@ -34,6 +36,13 @@ pub fn read(self: *TcpSocket, data: []u8) Error!usize {
 /// Nonblocking: `error.Again` means there was no room for any of it.
 pub fn write(self: *TcpSocket, data: []const u8) Error!usize {
     return self.vtable.write(self, data);
+}
+
+/// Lets the kernel check that a quiet peer is still there. Without this, a peer that disappears without closing,
+/// for example because it lost power, is never noticed while nothing is written to it.
+/// When the peer does not answer, the socket becomes readable and `read` returns `error.Closed`.
+pub fn setKeepAlive(self: *TcpSocket, keepAlive: KeepAlive) Error!void {
+    return self.vtable.setKeepAlive(self, keepAlive);
 }
 
 pub fn close(self: *TcpSocket) Error!void {

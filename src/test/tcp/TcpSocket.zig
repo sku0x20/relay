@@ -73,6 +73,28 @@ test "write returns Closed after peer close" {
     try testing.expectError(error.Closed, writeUntilError(&pair.socket));
 }
 
+// Asks the kernel, because a peer that stops answering cannot be made on one machine.
+test "kernel has keepalive settings" {
+    var pair = try Pair.init();
+    defer _ = sys.close(pair.client);
+    defer pair.socket.deinit();
+
+    try pair.socket.tcpSocket.setKeepAlive(.{ .idle = 60, .interval = 10, .count = 3 });
+
+    const fd = pair.socket.socket;
+    try testing.expect(try optionOf(fd, sys.SOL.SOCKET, sys.SO.KEEPALIVE) != 0);
+    try testing.expectEqual(60, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPALIVE));
+    try testing.expectEqual(10, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPINTVL));
+    try testing.expectEqual(3, try optionOf(fd, sys.IPPROTO.TCP, sys.TCP.KEEPCNT));
+}
+
+fn optionOf(fd: i32, level: c_int, name: c_int) !c_int {
+    var value: c_int = undefined;
+    var len: u32 = @sizeOf(c_int);
+    try testing.expectEqual(0, sys.getsockopt(fd, level, name, &value, &len));
+    return value;
+}
+
 fn readWait(socket: *const TcpSocket, data: []u8) !usize {
     for (0..100) |_| {
         if (socket.read(data)) |n| return n else |err| if (err != error.Again) return err;
