@@ -1,6 +1,9 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
 const LinuxTcpSocket = @import("TcpSocket.zig");
+const Event = @import("../event/Event.zig");
+const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
 const TcpListener = @import("../tcp/TcpListener.zig");
 const TcpListenerCallback = @import("../tcp/TcpListenerCallback.zig");
 const TcpSocket = @import("../tcp/TcpSocket.zig");
@@ -14,7 +17,9 @@ const LinuxTcpListener = @This();
 socket: i32,
 address: SocketAddress,
 tcpListener: TcpListener = implement(LinuxTcpListener, TcpListener),
+source: EventSource = implement(LinuxTcpListener, EventSource),
 callback: ?*TcpListenerCallback = null,
+queue: ?*EventQueue = null,
 
 pub fn init(socketAddress: SocketAddress) !LinuxTcpListener {
     const socket = sys.socket(sys.AF.INET, sys.SOCK.STREAM | sys.SOCK.NONBLOCK, 0);
@@ -46,7 +51,25 @@ pub fn accept(self: *const LinuxTcpListener, socket: *TcpSocket) TcpListener.Err
     downcast(LinuxTcpSocket, socket).socket = connection;
 }
 
+pub fn add(self: *LinuxTcpListener, queue: *EventQueue) EventQueue.Error!void {
+    try utils.addRead(queue, self.socket, &self.source);
+    self.queue = queue;
+}
+
+pub fn remove(self: *LinuxTcpListener, queue: *EventQueue) void {
+    utils.remove(queue, self.socket);
+    self.queue = null;
+}
+
+// The kernel reports a listener as readable when a connection is waiting.
+pub fn onEvent(self: *LinuxTcpListener, _: *const Event) void {
+    // Must be set before the listener is registered. Ignoring a missing one would make the loop spin,
+    // because the kernel reports the listener again until its connections are accepted.
+    self.callback.?.onAcceptable(self);
+}
+
 pub fn close(self: *LinuxTcpListener) TcpListener.Error!void {
+    if (self.queue) |queue| queue.unregister(self);
     try listenerCheck(sys.close(self.socket));
 }
 

@@ -9,7 +9,9 @@ comptime {
     _ = @import("polymorphism/implement.zig");
     _ = @import("polymorphism/upcast.zig");
     _ = @import("tcp/TcpListener.zig");
+    _ = @import("tcp/TcpListenerQueue.zig");
     _ = @import("tcp/TcpSocket.zig");
+    _ = @import("tcp/TcpSocketQueue.zig");
     _ = @import("udp/UdpSocket.zig");
     _ = @import("udp/UdpSocketQueue.zig");
     if (builtin.os.tag == .linux) {
@@ -17,9 +19,5 @@ comptime {
     }
     if (builtin.os.tag.isDarwin()) {
         _ = @import("darwin/0_all.zig");
-
-        // Shared by all platforms, but only macOS can put TCP on the loop so far.
-        _ = @import("tcp/TcpListenerQueue.zig");
-        _ = @import("tcp/TcpSocketQueue.zig");
     }
 }

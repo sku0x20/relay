@@ -1,5 +1,8 @@
 const sys = @import("sys.zig");
 const utils = @import("utils.zig");
+const Event = @import("../event/Event.zig");
+const EventQueue = @import("../event/EventQueue.zig");
+const EventSource = @import("../event/EventSource.zig");
 const KeepAlive = @import("../tcp/KeepAlive.zig");
 const TcpCallback = @import("../tcp/TcpCallback.zig");
 const TcpSocket = @import("../tcp/TcpSocket.zig");
@@ -10,7 +13,9 @@ const LinuxTcpSocket = @This();
 // No connection until `accept` fills it in.
 socket: i32 = -1,
 tcpSocket: TcpSocket = implement(LinuxTcpSocket, TcpSocket),
+source: EventSource = implement(LinuxTcpSocket, EventSource),
 callback: ?*TcpCallback = null,
+queue: ?*EventQueue = null,
 
 pub fn setCallback(self: *LinuxTcpSocket, callback: *TcpCallback) void {
     self.callback = callback;
@@ -40,7 +45,26 @@ fn setOption(self: *const LinuxTcpSocket, level: c_int, name: c_int, value: c_in
     try check(sys.setsockopt(self.socket, level, name, &value, @sizeOf(c_int)));
 }
 
+pub fn add(self: *LinuxTcpSocket, queue: *EventQueue) EventQueue.Error!void {
+    try utils.addRead(queue, self.socket, &self.source);
+    self.queue = queue;
+}
+
+pub fn remove(self: *LinuxTcpSocket, queue: *EventQueue) void {
+    utils.remove(queue, self.socket);
+    self.queue = null;
+}
+
+// Does not look at what the event says. Only IN is asked for, but epoll can report an error as well,
+// and then `read` is what returns it.
+pub fn onEvent(self: *LinuxTcpSocket, _: *const Event) void {
+    // Must be set before the socket is registered. Ignoring a missing one would make the loop spin,
+    // because the kernel reports the socket again until its bytes are read.
+    self.callback.?.onReadable(self);
+}
+
 pub fn close(self: *LinuxTcpSocket) TcpSocket.Error!void {
+    if (self.queue) |queue| queue.unregister(self);
     try check(sys.close(self.socket));
 }
 
