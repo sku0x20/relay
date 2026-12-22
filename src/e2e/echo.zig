@@ -53,12 +53,29 @@ test "all bytes returned to slow client" {
 
     const client = try connect(try readPort(server));
     defer _ = sys.close(client);
-    // A blocking client would be stuck in `send` for ever once the server stops reading.
-    const flags = sys.fcntl(client, sys.F.GETFL);
-    try testing.expectEqual(0, sys.fcntl(client, sys.F.SETFL, flags | sys.O.NONBLOCK));
 
     const total = try sendUntilStuck(client);
     try expectReturned(client, total);
+}
+
+test "still serving after stuck client leaves" {
+    var server = try start("tcp");
+    defer server.kill(testing.io);
+    const port = try readPort(server);
+
+    {
+        const stuck = try connect(port);
+        defer _ = sys.close(stuck);
+        _ = try sendUntilStuck(stuck);
+    }
+
+    const next = try connect(port);
+    defer _ = sys.close(next);
+    try testing.expectEqual(2, sys.send(next, "hi", 2, sys.MSG.NOSIGNAL));
+
+    var buf: [16]u8 = undefined;
+    try testing.expectEqual(2, sys.recv(next, &buf, buf.len, 0));
+    try testing.expectEqualStrings("hi", buf[0..2]);
 }
 
 test "exit code 1 without port" {
@@ -93,7 +110,11 @@ fn connect(port: u16) !i32 {
 
 // Sends without reading, and returns how many bytes that took. A single `AGAIN` can also mean that the server is busy,
 // so this waits until nothing has moved for a while. Then every buffer is full, and the server could not write either.
+// Leaves `client` nonblocking, because a blocking one would be stuck in `send` for ever once the server stops reading.
 fn sendUntilStuck(client: i32) !usize {
+    const flags = sys.fcntl(client, sys.F.GETFL);
+    try testing.expectEqual(0, sys.fcntl(client, sys.F.SETFL, flags | sys.O.NONBLOCK));
+
     var buf: [4096]u8 = undefined;
     var total: usize = 0;
     var idle: usize = 0;
