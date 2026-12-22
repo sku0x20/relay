@@ -11,6 +11,8 @@ gpa: std.mem.Allocator,
 socket: platform.TcpSocket = .{},
 callback: TcpCallback = implement(Connection, TcpCallback),
 buf: [4096]u8 = undefined,
+// The part of `buf` that is not written yet. Reading is paused until it is empty, so `buf` is not overwritten.
+rest: []const u8 = &.{},
 
 pub fn onReadable(self: *Connection, socket: *TcpSocket) void {
     const len = socket.read(&self.buf) catch |err| switch (err) {
@@ -23,16 +25,19 @@ pub fn onReadable(self: *Connection, socket: *TcpSocket) void {
     // Escaped, because the bytes can be anything, also some that would mess up the terminal.
     std.log.info("received {d} bytes: {f}", .{ len, std.zig.fmtString(data) });
 
-    const written = socket.write(data) catch |err| switch (err) {
-        error.Again => 0,
-        error.Closed, error.Unexpected => return self.end("connection lost"),
-    };
-    // TODO: keep the rest for `onWritable`, once reading can be paused until then.
-    if (written < len) self.end("client reads too slowly");
+    self.rest = data;
+    self.writeRest(socket) catch self.end("connection lost");
 }
 
-// Never called, because the connection ends when a write falls short.
-pub fn onWritable(_: *Connection, _: *TcpSocket) void {}
+pub fn onWritable(self: *Connection, socket: *TcpSocket) void {
+    self.writeRest(socket) catch self.end("connection lost");
+}
+
+fn writeRest(self: *Connection, socket: *TcpSocket) TcpSocket.Error!void {
+    const written = socket.write(self.rest) catch |err| if (err == error.Again) 0 else return err;
+    self.rest = self.rest[written..];
+    if (self.rest.len > 0) try socket.pauseRead() else try socket.resumeRead();
+}
 
 fn end(self: *Connection, reason: []const u8) void {
     std.log.info("{s}", .{reason});

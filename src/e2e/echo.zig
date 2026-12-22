@@ -47,6 +47,20 @@ test "bytes sent back to each client" {
     try testing.expectEqualStrings("second", buf[0..6]);
 }
 
+test "all bytes returned to slow client" {
+    var server = try start("tcp");
+    defer server.kill(testing.io);
+
+    const client = try connect(try readPort(server));
+    defer _ = sys.close(client);
+    // A blocking client would be stuck in `send` for ever once the server stops reading.
+    const flags = sys.fcntl(client, sys.F.GETFL);
+    try testing.expectEqual(0, sys.fcntl(client, sys.F.SETFL, flags | sys.O.NONBLOCK));
+
+    const total = try sendUntilStuck(client);
+    try expectReturned(client, total);
+}
+
 test "exit code 1 without port" {
     const result = try std.process.run(testing.allocator, testing.io, .{ .argv = &.{relay_exe} });
     defer testing.allocator.free(result.stdout);
@@ -75,6 +89,54 @@ fn connect(port: u16) !i32 {
     };
     try testing.expectEqual(0, sys.connect(client, &addr, @sizeOf(sys.SockaddrIn)));
     return client;
+}
+
+// Sends without reading, and returns how many bytes that took. A single `AGAIN` can also mean that the server is busy,
+// so this waits until nothing has moved for a while. Then every buffer is full, and the server could not write either.
+fn sendUntilStuck(client: i32) !usize {
+    var buf: [4096]u8 = undefined;
+    var total: usize = 0;
+    var idle: usize = 0;
+    while (idle < 200) {
+        for (&buf, total..) |*byte, i| byte.* = byteAt(i);
+        // Without NOSIGNAL, a server that disconnects kills the test instead of failing it.
+        const n = sys.send(client, &buf, buf.len, sys.MSG.NOSIGNAL);
+        if (n == -1) {
+            try testing.expectEqual(sys.E.AGAIN, sys.errno(n));
+            idle += 1;
+            try testing.io.sleep(.fromMilliseconds(1), .awake);
+            continue;
+        }
+        total += @intCast(n);
+        idle = 0;
+    }
+    return total;
+}
+
+fn expectReturned(client: i32, total: usize) !void {
+    var buf: [4096]u8 = undefined;
+    var received: usize = 0;
+    var idle: usize = 0;
+    while (received < total) {
+        const n = sys.recv(client, &buf, buf.len, 0);
+        if (n == -1) {
+            try testing.expectEqual(sys.E.AGAIN, sys.errno(n));
+            idle += 1;
+            if (idle == 1000) return error.Timeout;
+            try testing.io.sleep(.fromMilliseconds(1), .awake);
+            continue;
+        }
+        if (n == 0) return error.Closed;
+        const len: usize = @intCast(n);
+        for (buf[0..len], received..) |byte, i| try testing.expectEqual(byteAt(i), byte);
+        received += len;
+        idle = 0;
+    }
+}
+
+// Repeats every 251 bytes, which does not fit evenly into the server's buffer, so a lost or doubled buffer shows.
+fn byteAt(i: usize) u8 {
+    return @intCast(i % 251);
 }
 
 // The server prints "listening on 127.0.0.1:PORT" once it is ready.

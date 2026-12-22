@@ -31,6 +31,7 @@ pub extern "c" fn ualarm(usecs: c_uint, interval: c_uint) c_uint;
 
 pub const F = struct {
     pub const GETFL: c_int = 3; // F_GETFL
+    pub const SETFL: c_int = 4; // F_SETFL
 };
 
 pub const O = struct {
