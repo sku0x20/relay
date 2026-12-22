@@ -2,7 +2,7 @@ const std = @import("std");
 const relay = @import("relay");
 const platform = @import("platform.zig").platform;
 const Echo = @import("udp/Echo.zig");
-const Server = @import("tcp/Server.zig");
+const EchoServer = @import("tcp/EchoServer.zig");
 const EventLoop = relay.event.EventLoop;
 const EventQueue = platform.EventQueue;
 const SocketAddress = relay.SocketAddress;
@@ -30,7 +30,7 @@ fn runTcp(init: std.process.Init, queue: *EventQueue, port: u16) !void {
     var listener = TcpListener.init(.{ .addr = loopback, .port = port }) catch |err| return bindFailed(err, port);
     defer listener.deinit();
 
-    var server: Server = .{ .gpa = init.gpa, .queue = &queue.eventQueue };
+    var server: EchoServer = .{ .gpa = init.gpa, .queue = &queue.eventQueue };
     listener.tcpListener.setCallback(&server);
     try queue.eventQueue.register(&listener);
 
